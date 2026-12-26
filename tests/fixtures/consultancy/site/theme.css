@@ -1,0 +1,65 @@
+@import "tailwindcss" source(none);
+@import "../platform/assembly/base.css";
+
+@source "../pages";
+@source "./";
+@source "../platform/assembly";
+
+@layer base {
+  body {
+    --color-focus: #ab2607;
+    background: #f6f7ec;
+    color: #142d27;
+    max-width: 42rem;
+    margin-inline: auto;
+    padding: 2rem 6%;
+    box-sizing: content-box;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    margin-block: 2rem 1rem;
+    font: 600 clamp(2rem, 6vw, 3.75rem) / 1.1 system-ui;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  #contact label {
+    font-weight: 700;
+  }
+
+  #contact input,
+  #contact textarea {
+    display: block;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    width: 100%;
+    border: 1px solid;
+    background: white;
+  }
+
+  .action {
+    display: inline-block;
+    padding: 0.875rem 1.5rem;
+    border-radius: 0.4rem;
+    background: #125346;
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .action:hover {
+    text-decoration: underline;
+  }
+
+  .action[aria-disabled] {
+    background: #475569;
+    cursor: wait;
+  }
+}

@@ -6,6 +6,7 @@ interface Props {
   title: string;
   description: string;
   indexable: boolean;
+  alternates?: Record<string, string>;
   shareImage?: { asset: ImageMetadata; alt: string };
   jsonLd?: Record<string, unknown>;
   skipLabel: string;
@@ -14,6 +15,7 @@ interface Props {
 const { language, title, description, indexable, shareImage, jsonLd, skipLabel } = Astro.props;
 const canonical = Astro.site && indexable ? new URL(Astro.url.pathname, Astro.site) : undefined;
 const locale = new Intl.Locale(language);
+const alternates = Object.entries(Astro.props.alternates ?? {});
 // A literal "<" can end a script element even inside a JSON string.
 const data = canonical && jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c');
 ---
@@ -28,11 +30,23 @@ const data = canonical && jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u0
     {canonical ? (
       <>
         <link rel="canonical" href={canonical} />
+        {alternates.map(([tag, path]) => (
+          <link rel="alternate" hreflang={tag} href={new URL(path, canonical)} />
+        ))}
         <meta property="og:url" content={canonical} />
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         {locale.region && <meta property="og:locale" content={locale.language + '_' + locale.region} />}
+        {alternates.map(([tag]) => {
+          if (tag === language || tag === 'x-default') return null;
+          const other = new Intl.Locale(tag);
+          return (
+            other.region && (
+              <meta property="og:locale:alternate" content={other.language + '_' + other.region} />
+            )
+          );
+        })}
         {shareImage && (
           <>
             <meta property="og:image" content={new URL(shareImage.asset.src, canonical)} />

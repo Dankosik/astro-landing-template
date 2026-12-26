@@ -1,0 +1,6 @@
+<script>
+  import { enhanceForm } from '../platform/forms/enhance';
+
+  const form = document.querySelector<HTMLFormElement>('#contact');
+  if (form?.dataset.messages) enhanceForm(form, JSON.parse(form.dataset.messages));
+</script>

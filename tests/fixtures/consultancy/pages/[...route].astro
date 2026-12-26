@@ -1,0 +1,40 @@
+---
+import type { InferGetStaticPropsType } from 'astro';
+import { messages, pages } from '../site/copy';
+import Details from '../site/Details.astro';
+import Enquiry from '../site/Enquiry.astro';
+import { paths } from '../site/indexing';
+import Layout from '../site/Layout.astro';
+
+export function getStaticPaths() {
+  return pages.map((translation) => ({
+    params: { route: translation.path.slice(1, -1) || undefined },
+    props: { translation },
+  }));
+}
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { translation } = Astro.props;
+const { locale, page } = translation;
+const copy = messages[locale];
+---
+
+<Layout translation={translation} title={copy[`${page}Title`]} description={copy[`${page}Description`]}>
+  {page === 'home' ? (
+    <>
+      <h1>{copy.headline}</h1>
+      <p class="mb-8 text-lg">{copy.offer}</p>
+      <a class="action" data-cta="enquiry" href={paths.enquiry[locale]}>
+        {copy.cta}
+      </a>
+      {locale === 'en' && (
+        <p class="mt-6">
+          <a href="/notes/">How to write a workshop brief</a>
+        </p>
+      )}
+      <Details locale={locale} />
+    </>
+  ) : (
+    <Enquiry locale={locale} />
+  )}
+</Layout>

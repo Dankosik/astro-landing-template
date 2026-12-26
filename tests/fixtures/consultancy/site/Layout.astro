@@ -1,0 +1,45 @@
+---
+import Document from '../platform/assembly/Document.astro';
+import { messages, type pages } from './copy';
+import { isIndexable, paths } from './indexing';
+import Privacy from './Privacy.astro';
+import './theme.css';
+
+interface Props {
+  translation?: (typeof pages)[number];
+  title: string;
+  description: string;
+}
+
+const { translation, title, description } = Astro.props;
+const locale = translation?.locale ?? 'en';
+const copy = messages[locale];
+const others = translation?.variants.filter((variant) => variant.locale !== locale);
+---
+
+<Document
+  language={translation?.language ?? 'en-GB'}
+  alternates={translation?.alternates}
+  title={`${title} · Fieldwork`}
+  description={description}
+  indexable={isIndexable(Astro.url.pathname)}
+  skipLabel={copy.skip}
+>
+  <link slot="head" rel="icon" href="/fieldwork.svg" type="image/svg+xml" />
+  <header slot="header" class="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+    <a class="text-xl font-bold no-underline" href={paths.home[locale]}>
+      Fieldwork
+    </a>
+    {others?.length ? (
+      <nav aria-label={copy.languages}>
+        {others.map(({ path, language, name }) => (
+          <a lang={language} href={path}>
+            {name}
+          </a>
+        ))}
+      </nav>
+    ) : null}
+  </header>
+  <slot />
+  <Fragment slot="footer">{isIndexable(Astro.url.pathname) && <Privacy locale={locale} />}</Fragment>
+</Document>
