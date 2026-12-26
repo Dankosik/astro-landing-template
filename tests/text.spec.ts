@@ -1,38 +1,79 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { servers } from './servers';
 
-test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 850 } });
+test.use({ javaScriptEnabled: false });
+
+const destination = 'https://booking.example/intro';
+
+async function isolate(page: Page, origin: string) {
+  const unexpected: string[] = [];
+  await page.context().route(
+    target => target.origin !== origin,
+    async route => {
+      if (route.request().url() === destination && route.request().isNavigationRequest()) {
+        await route.fulfill({ contentType: 'text/plain', body: 'Test destination' });
+      } else {
+        unexpected.push(route.request().url());
+        await route.abort();
+      }
+    },
+  );
+  page.on('request', request => {
+    if (['font', 'image', 'script'].includes(request.resourceType())) unexpected.push(request.url());
+  });
+  return unexpected;
+}
 
 for (const { mode, origin } of servers.filter(server => server.name === 'text')) {
-  test(`text ${mode} uses system type and a native booking link`, async ({ page }) => {
-    const destination = 'https://booking.example/intro';
-    const unexpected: string[] = [];
-    await page.route(
-      target => target.origin !== origin,
-      async route => {
-        if (route.request().url() === destination && route.request().isNavigationRequest()) {
-          await route.fulfill({ contentType: 'text/plain', body: 'Test destination' });
+  for (const name of ['Book an introduction', 'Schedule an introduction']) {
+    for (const [input, width] of [
+      ['keyboard', 390],
+      ['keyboard', 1440],
+      ['pointer', 390],
+    ] as const) {
+      test(`text ${mode} “${name}” navigates by ${input} at ${width}px`, async ({ page }) => {
+        const unexpected = await isolate(page, origin);
+        await page.setViewportSize({ width, height: 850 });
+        await page.goto(origin);
+        const main = page.getByRole('main');
+        const action = main.getByRole('link', { name, exact: true });
+        await expect(action).toBeVisible();
+        await expect(action).toHaveAttribute('href', destination);
+        if (input === 'keyboard') {
+          await page.keyboard.press('Tab');
+          await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+          await page.keyboard.press('Enter');
+          await expect(main).toBeFocused();
+          for (const _ of await main.getByRole('link').all()) {
+            await page.keyboard.press('Tab');
+            if (await action.evaluate(link => link.matches(':focus'))) break;
+          }
+          await expect(action).toBeFocused();
+          await expect(action).toBeInViewport({ ratio: 1 });
+          await expect(action).not.toHaveCSS('outline-style', 'none');
+          await page.keyboard.press('Enter');
         } else {
-          unexpected.push(route.request().url());
-          await route.abort();
+          await action.click();
         }
-      },
-    );
-    page.on('request', request => {
-      if (['font', 'image'].includes(request.resourceType())) unexpected.push(request.url());
-    });
+        await expect(page).toHaveURL(destination);
+        await expect(page.locator('body')).toHaveText('Test destination');
+        expect(unexpected).toEqual([]);
+      });
+    }
+  }
+
+  test(`text ${mode} uses system type and links to the review and office hours`, async ({ page }) => {
+    const unexpected = await isolate(page, origin);
     expect((await page.goto(`${origin}/404.html`))?.status()).toBe(404);
     await page.goto(origin);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
-    const action = page.getByRole('link', { name: 'Book an introduction' });
-    await expect(action).toBeFocused();
-    await expect(action).toBeInViewport();
-    await expect(action).toHaveAttribute('href', destination);
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(destination);
-    await expect(page.locator('body')).toHaveText('Test destination');
+    await expect(page.locator('body')).toHaveCSS('font-family', /system-ui/);
+    await page.getByRole('link', { name: 'What happens in a review?' }).click();
+    await expect(page).toHaveURL(`${origin}/#session.details`);
+    await expect(page.locator('h2:target')).toHaveText('Your calendar review');
+    await expect(page.locator('h2:target')).toBeInViewport();
+    await page.getByRole('link', { name: 'Check our office hours (text file)' }).click();
+    await expect(page).toHaveURL(`${origin}/availability.txt`);
+    await expect(page.locator('body')).toContainText('Tuesday and Thursday');
     expect(unexpected).toEqual([]);
   });
 }

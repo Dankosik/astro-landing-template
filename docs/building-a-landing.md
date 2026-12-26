@@ -4,9 +4,28 @@ Start from a product brief and a clean copy of this project. The fastest path is
 
 ## 1. Understand the visitor
 
-Identify who arrives, what they need to understand, which claims have evidence, what action they should take and what happens next. Confirm the destination, language, canonical domain and any data collection. Use a harmless local destination while a real one is unresolved. A preview must never create a real order, subscription or lead.
+Before choosing sections, describe who arrives, what they need to decide and what would convince them. Agree with the product owner on the primary action, destination and what counts as success. Confirm the language, canonical domain and any data collection. Keep these decisions in the brief.
 
-For example, a studio wants visitors to download a print. The action succeeds when the visitor receives the intended file. It requires a link, a local asset and a working download with JavaScript disabled. There is no reason to collect an email address.
+For a print, a [single download link](../src/pages/index.astro) can be enough. Show the artwork and put the format, aspect ratio and permitted use beside the link. Skip email collection. [Download with the keyboard and JavaScript off](../tests/product.spec.ts) and compare the saved file with the studio's approved original.
+
+Combine decisions as the offer requires. A visitor might try a sample before choosing a plan. The brief leaves the layout to the product team.
+
+| Visitor's decision | Facts to confirm and show by the action | Who can confirm the result and how to check |
+| --- | --- | --- |
+| Will this work for me? | Show a representative example, limitations and usage rights. Say what opens or downloads. | The product team supplies the demo or file. Open the demo or verify the downloaded file in the browser. |
+| Should I continue to booking or checkout? | Name the operator, the next step and any commitment. | Follow every link to the agreed destination with requests intercepted locally. Only the operator can confirm completion. |
+| Should I send an enquiry or join the waitlist? | Explain why each field is needed, who follows up and how to check a request. Include timing only if confirmed. Joining the list grants no access by itself. | The receiver confirms acceptance. Test acknowledgement, rejection and a lost reply with synthetic data. |
+| Should I buy or subscribe? | Show the selected offer, price, currency, billing interval and applicable cancellation or return terms. Say when a charge occurs. | Compare the page and checkout with the merchant's approved terms for that offer. Require the transaction service's confirmation before reporting a sale. |
+
+Use the same visible facts for [sharing and structured data](sharing.md#supply-accurate-data). Omit claims the product owner cannot support. If a destination is missing, use a harmless local stand-in and record who must resolve it before release. Preview must never create a real lead, order or subscription.
+
+### An introductory call or an enquiry?
+
+Suppose a studio offers an introductory call. “Book an introduction” near the top and “Schedule an introduction” at the end both open the studio's calendar to choose a time. Say so beside each link. Use one agreed URL for both and [check each placement independently](replacing.md). Give “What happens on the call?” its own link to the explanation. Reaching the calendar proves the handoff. A reservation still needs confirmation from the scheduler.
+
+If the studio wants enquiries instead, replace the booking invitations with “Send an enquiry”. Explain who reviews the request and how to follow up. Suppose the studio has no agreed reply time or destination. Omit the turnaround promise and use a [local test receiver](#add-one-managed-form) with fictional data. Record the release blocker in the brief. The studio owner must approve the recipient, destination and recovery contact before the form goes live.
+
+Follow [commercial interactions](commercial-interactions.md#formcarry-contract) for both submission paths. Explain recovery before native navigation. With the enhancement, test correction after rejection and keep the input on an uncertain reply so visitors can check before resending. A click or redirect cannot establish acceptance. Even after the receiver acknowledges the enquiry, inbox delivery needs separate evidence from the mail service.
 
 ## 2. Replace the example
 

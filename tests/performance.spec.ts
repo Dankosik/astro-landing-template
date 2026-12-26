@@ -38,7 +38,7 @@ async function coldLoad(page: Page, origin: string) {
   await page.waitForFunction(() => window.loadSample.lcp);
 }
 
-for (const { name, origin } of servers.filter(server => server.mode === 'production')) {
+for (const { name, origin, dialogs } of servers.filter(server => server.mode === 'production')) {
   for (const width of [390, 1440]) {
     test(`cold load ${name} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 850 });
@@ -54,7 +54,8 @@ for (const { name, origin } of servers.filter(server => server.mode === 'product
         bytes[type] = (bytes[type] ?? 0) + (await request.sizes()).responseBodySize;
       }
       expect(bytes.document).toBeGreaterThan(0);
-      expect(bytes.script).toBe(0);
+      if (dialogs?.includes('/')) expect(bytes.script).toBeGreaterThan(0);
+      else expect(bytes.script).toBe(0);
       console.log(JSON.stringify({ name, width, ...paint, bytes }));
     });
   }

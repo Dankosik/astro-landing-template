@@ -1,6 +1,36 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { productServer, servers } from './servers';
+import { exampleServers, productServer, servers } from './servers';
+
+for (const server of [...servers, ...exampleServers]) {
+  for (const path of server.dialogs ?? []) {
+    test(`${server.name} ${server.mode} ${path} opens the declared dialogs on mobile`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.route(
+        target => target.origin !== server.origin,
+        route => route.abort(),
+      );
+      expect((await page.goto(server.origin + path))?.status()).toBe(200);
+      const links = await page.locator('a[href][data-dialog]').all();
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        await expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+        const dialog = page.locator('dialog:modal');
+        const close = dialog.locator('button[data-close]');
+        for (const keyboard of [true, false]) {
+          if (keyboard) await link.press('Enter');
+          else await link.click();
+          await expect(dialog).toHaveJSProperty('id', await link.getAttribute('data-dialog'));
+          await expect(close).toBeFocused();
+          if (keyboard) await page.keyboard.press('Escape');
+          else await close.click();
+          await expect(dialog).toHaveCount(0);
+          await expect(link).toBeFocused();
+        }
+      }
+    });
+  }
+}
 
 const { origin } = productServer('dialog', 'production');
 const triggers = [

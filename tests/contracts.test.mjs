@@ -26,6 +26,11 @@ test('only an explicit production build can advertise an origin', () => {
 });
 
 function checkDocument($, path) {
+  const ids = new Set();
+  for (const { attribs } of $('[id]').toArray()) {
+    assert.ok(!ids.has(attribs.id), `${path} duplicate id="${attribs.id}"`);
+    ids.add(attribs.id);
+  }
   assert.ok($('html').attr('lang')?.trim(), `${path} needs a language`);
   assert.ok($('head title').text().trim(), `${path} needs a title`);
   assert.ok($('meta[name=description]').attr('content')?.trim(), `${path} needs a description`);
@@ -39,27 +44,45 @@ function checkDocument($, path) {
   assert.equal(invalid.length, 0, `${path} has missing image attributes or conflicting loading hints`);
 }
 
-function checkScripts($, path, action, additionalModules = 0) {
+function checkDialogAssets(build, files, dialogs, assets) {
+  for (const route of dialogs) {
+    assert.ok(files.has(`${route.slice(1)}index.html`), `${build} missing dialog route ${route}`);
+  }
+  const modules = new Set();
+  for (const [path, code] of assets) {
+    if (code.includes('showModal')) modules.add(`/${path}`);
+  }
+  assert.equal(modules.size > 0, dialogs.length > 0, `${build} dialog assets disagree with declared routes`);
+  return modules;
+}
+
+function checkScripts($, path, { action, controls, dialog = false, dialogModules } = {}) {
   assert.equal(
     $('astro-island, [formaction], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=modulepreload]')
       .length,
     0,
     path,
   );
-  assert.equal($('form').length, Number(Boolean(action)), path);
+  assert.equal($('form').length, Number(Boolean(action)), `${path} unexpected form count`);
+  assert.equal($('dialog').length > 0, dialog, `${path} unexpected dialog markup`);
+  const scripts = $('script[src]').toArray();
   assert.equal(
-    $('script[src]').length,
-    Number(Boolean(action)) + additionalModules,
+    scripts.length,
+    Number(Boolean(action)) + (controls ? 2 : 0) + Number(dialog),
     `${path} unexpected script count`,
   );
   if (action) {
     assert.equal($('form').attr('action'), action, `${path} wrong recipient`);
     assert.equal($('form').attr('method')?.toLowerCase(), 'post', path);
   }
-  for (const script of $('script[src]').toArray()) {
+  const openers = [];
+  for (const script of scripts) {
+    const src = $(script).attr('src');
     assert.equal($(script).attr('type'), 'module', path);
-    assert.match($(script).attr('src'), /^\/_astro\/[^/]+\.js$/, path);
+    assert.match(src, /^\/_astro\/[^/]+\.js$/, path);
+    if (dialogModules?.has(src)) openers.push(src);
   }
+  assert.equal(openers.length, Number(dialog), `${path} unexpected dialog module count`);
   for (const script of $('script:not([src])').toArray()) {
     assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
     assert.doesNotThrow(() => {
@@ -75,6 +98,7 @@ function checkScripts($, path, action, additionalModules = 0) {
       }
     }
   }
+  return openers[0];
 }
 
 function checkLinks($, page, root, files) {
@@ -82,6 +106,7 @@ function checkLinks($, page, root, files) {
     'img, script[src], link[rel~=stylesheet], link[rel~=icon], link[rel~=preload][href], a',
   ).toArray()) {
     const href = $(element).attr(['img', 'script'].includes(element.tagName) ? 'src' : 'href');
+    if (element.tagName === 'a' && href === undefined && element.attribs.name?.trim()) continue;
     assert.ok(href?.trim(), `${page.pathname} missing URL on <${element.tagName}>`);
     const url = new URL(href, page);
     if (url.origin !== origin && element.tagName === 'a') continue;
@@ -140,21 +165,25 @@ function checkSitemap(root, mode, indexable) {
 }
 
 for (const product of [...products, ...examples]) {
-  const { name, root, source, form, collector, receiver, attribution } = product;
+  const { name, root, source, form, collector, receiver, attribution, dialogs = [] } = product;
   const consent = Boolean(collector || attribution);
-  const dialog = name === 'dialog' || name === 'integrated';
   const { isIndexable } = await import(`../${source}/site/indexing.ts`);
   for (const mode of modes) {
     test(`${name} ${mode} documents, local links and discovery agree`, () => {
       const build = `${root}/${mode}`;
       const files = new Set(globSync('**/*', { cwd: build }));
       const scripts = globSync('**/*.{js,mjs,cjs}', { cwd: build });
-      if (!consent && !dialog)
-        assert.equal(scripts.length, Number(Boolean(form)), `${build} unexpected executable assets`);
-      const code = scripts.map(path => read(build, path)).join('\n');
+      const assets = new Map(scripts.map(path => [path, read(build, path)]));
+      const dialogModules = checkDialogAssets(build, files, dialogs, assets);
+      if (!consent)
+        assert.equal(
+          scripts.length,
+          Number(Boolean(form)) + dialogModules.size,
+          `${build} unexpected executable assets`,
+        );
+      const code = [...assets.values()].join('\n');
       assert.equal(code.includes('sessionStorage'), consent, build);
       assert.equal(code.includes('utm_campaign'), Boolean(attribution), build);
-      assert.equal(code.includes('showModal'), dialog, build);
       assert.equal(code.includes('Idempotency-Key'), Boolean(receiver && mode === 'production'), build);
       assert.equal(code.includes('/api/event'), Boolean(collector), build);
       if (!collector) assert.doesNotMatch(code, /plausible|consultancy\.example|Lead Accepted|CTA Click/i);
@@ -170,6 +199,7 @@ for (const product of [...products, ...examples]) {
       }
       assert.ok(files.has('index.html') && files.has('404.html'), `${build} needs a root and error page`);
       const indexable = [];
+      const usedDialogModules = new Set();
       for (const path of files) {
         if (!path.endsWith('.html')) continue;
         const page = new URL(`/${path}`.replace(/\/index\.html$/, '/'), origin);
@@ -180,25 +210,42 @@ for (const product of [...products, ...examples]) {
             ? form[mode]
             : undefined;
         const controls = consent && path !== '404.html';
-        const opener = dialog && product.scripts.includes(page.pathname) && page.pathname !== '/notes/';
+        const dialog = dialogs.includes(page.pathname);
         assert.equal($('#consent').length, Number(controls), path);
-        assert.equal($('dialog').length > 0, opener, path);
-        checkScripts($, path, action, (controls ? 2 : 0) + Number(opener));
+        const opener = checkScripts($, path, { action, controls, dialog, dialogModules });
+        if (opener) usedDialogModules.add(opener);
         checkLinks($, page, build, files);
         const include = mode === 'production' && path !== '404.html' && isIndexable(page.pathname);
         checkDiscovery($, page, include);
         if (include) indexable.push(page.href);
       }
+      assert.deepEqual(usedDialogModules, dialogModules, `${build} unused dialog assets`);
       checkSitemap(build, mode, indexable);
     });
   }
 }
 
-test('a broken local link, unknown fragment or mismatched canonical identifies its source', t => {
+test('IDs must be unique within each document even without incoming links', () => {
+  const page = extra =>
+    load(`<html lang="en"><title>Review</title><meta name="description" content="Details">
+    <main><h1 id="session.details">Review</h1>${extra}</main></html>`);
+  checkDocument(page(''), 'index.html');
+  checkDocument(page(''), 'other.html');
+  assert.throws(
+    () => checkDocument(page('<p id="session.details">Brand</p>'), 'other.html'),
+    /other\.html duplicate id="session\.details"/,
+  );
+});
+
+test('valid fragments resolve and a broken local link or mismatched canonical identifies its source', t => {
   const root = mkdtempSync(join(tmpdir(), 'links-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(join(root, 'index.html'), '<h1 id="details:now">Details</h1>');
+  const home = `<h1 id="details:now">Details</h1><a name="legacy"></a>
+    <a href="#details:now">Details</a><a href="#legacy">Legacy</a>
+    <a href="#">Start</a><a href="#top">Top</a>`;
+  writeFileSync(join(root, 'index.html'), home);
   const files = new Set(globSync('**/*', { cwd: root }));
+  checkLinks(load(home), new URL('/', origin), root, files);
   const page = new URL('/example/', origin);
   checkLinks(load('<a href="../#details%3Anow">Details</a>'), page, root, files);
   const broken = load('<a href="./missing.txt">Download</a>');
@@ -223,6 +270,30 @@ test('plain pages allow JSON-LD and reject client code', () => {
   }
 });
 
+test('only declared dialog routes may load the dialog module', () => {
+  const files = new Set(['visit/index.html', 'index.html']);
+  const assets = new Map([['_astro/note.js', 'panel.showModal()']]);
+  const routes = ['/visit/'];
+  const dialogModules = checkDialogAssets('preview', files, routes, assets);
+  assert.throws(() => checkDialogAssets('preview', files, [], assets), /preview dialog assets/);
+  assert.throws(
+    () => checkDialogAssets('preview', files, ['/old/'], assets),
+    /preview missing dialog route \/old\//,
+  );
+  const panel = '<dialog></dialog>';
+  const script = '<script type="module" src="/_astro/note.js"></script>';
+  const visit = html => checkScripts(load(html), '/visit/', { dialog: true, dialogModules });
+  assert.equal(visit(panel + script), '/_astro/note.js');
+  assert.throws(() => visit(panel), /visit\/ unexpected script count/);
+  assert.throws(() => visit(script), /visit\/ unexpected dialog markup/);
+  assert.throws(
+    () => visit(panel + script.replace('note.js', 'other.js')),
+    /visit\/ unexpected dialog module/,
+  );
+  assert.throws(() => checkScripts(load(script), '/', { dialogModules }), /\/ unexpected script count/);
+  assert.throws(() => visit(`${panel}${script}<a onclick="open()">Note</a>`), /inline handler/);
+});
+
 test('site and fixture receivers use distinct loopback ports in both profiles', () => {
   const site = products.find(product => product.name === 'site');
   const fixture = products.find(product => product.name === 'forms');
@@ -241,5 +312,8 @@ test('site and fixture receivers use distinct loopback ports in both profiles', 
 test('a preview with a protected action fails the build contract before submission', () => {
   const page = load(`<form action="${fixtureForm.production}" method="post"></form>
     <script type="module" src="/_astro/form.js"></script>`);
-  assert.throws(() => checkScripts(page, fixtureForm.path, fixtureForm.preview), /wrong recipient/);
+  assert.throws(
+    () => checkScripts(page, fixtureForm.path, { action: fixtureForm.preview }),
+    /wrong recipient/,
+  );
 });

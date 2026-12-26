@@ -18,6 +18,7 @@ interface Product {
   source: string;
   root: string;
   form?: ReturnType<typeof testForm>;
+  dialogs?: string[];
 }
 
 export const products: Product[] = [
@@ -35,6 +36,12 @@ export function formEnv(form: Product['form'], mode: Mode) {
   };
 }
 
+// Product routes are directories. Caddy also serves each explicit index.
+export function scriptEnv(paths: string[] = []): Record<string, string> {
+  if (!paths.length) return {};
+  return { SCRIPT_PATHS: paths.flatMap(path => [path, `${path}index.html`]).join(' ') };
+}
+
 // Each browser suite owns its recipients. Keep the public HTTPS canonical separate
 // from the loopback origin where a test browser can exercise production behavior.
 interface Options {
@@ -48,23 +55,28 @@ interface Example extends Options, Omit<Product, 'name'> {
   scripts: string[];
 }
 
+const consultancyPages = ['/', '/de/'];
+
 function consultancy(name: Example['name'], port: number, options: Options = {}): Example {
   return {
     name,
     source: 'tests/fixtures/consultancy',
     root: `.checks/${name}`,
     form: testForm(port),
-    scripts: name === 'consultancy' ? [] : ['/', '/de/', '/notes/'],
+    scripts: name === 'consultancy' ? [] : [...consultancyPages, '/notes/'],
+    dialogs: name === 'integrated' ? consultancyPages : [],
     ...options,
   };
 }
 
+const dialogPages = ['/', '/other/'];
 const variants: Example[] = [
   {
     name: 'dialog',
     source: 'tests/fixtures/dialog',
     root: '.checks/dialog',
-    scripts: ['/', '/other/'],
+    scripts: dialogPages,
+    dialogs: dialogPages,
   },
   consultancy('consultancy', 4420),
   consultancy('campaign', 4422, { attribution: 'tab' }),

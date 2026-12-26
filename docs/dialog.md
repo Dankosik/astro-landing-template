@@ -4,11 +4,12 @@ Start with a working link. The [garden planner](../tests/fixtures/dialog/pages/i
 
 ## Add the enhancement
 
-Use a unique dialog ID and a visible heading. Point each opener’s `data-dialog` at that ID. Keep the `href` pointed at the useful destination. In this example the product also renders `<VisitNote />` inside `<section id="visit">` on `/notes/`.
+1. Write the note in `src/site/VisitNote.astro`. In `src/pages/notes.astro`, render it inside `<section id="visit">` with a visible heading. Check that the ordinary link from your home page reaches `/notes/#visit` with JavaScript off.
+2. Put the opener and dialog in `src/site/VisitLink.astro`. Render `<VisitLink />` once in `src/pages/index.astro`. Use a unique dialog ID and point each opener’s `data-dialog` at that ID. Keep the original `href`.
 
 ```astro
 ---
-import VisitNote from '../site/VisitNote.astro';
+import VisitNote from './VisitNote.astro';
 ---
 
 <a href="/notes/#visit" data-dialog="visit">What happens on a visit?</a>
@@ -23,14 +24,38 @@ import VisitNote from '../site/VisitNote.astro';
 </script>
 ```
 
-Call [`enhanceDialogs()`](../src/platform/dialog/enhance.ts) once in a local Astro module on each page with dialogs. The [fixture panel](../tests/fixtures/dialog/site/Panel.astro) includes the module so Astro can share it across instances. On the [reference host](delivery.md), include the enhanced document paths and explicit indexes in `SCRIPT_PATHS`, for example `SCRIPT_PATHS="/ /index.html /other/ /other/index.html"`. The dialog needs only local script permission. It has no endpoint or storage.
+Call [`enhanceDialogs()`](../src/platform/dialog/enhance.ts) once in a local Astro module on each page with dialogs. The [fixture panel](../tests/fixtures/dialog/site/Panel.astro) includes the module so Astro can share it across instances. Keep the import and styles local to the component so plain pages can stay static.
 
 Keep the named close button first in the tab order. The browser focuses it on open, keeps the rest of the page inert, handles Escape and returns focus to the opener. The module preserves modified clicks and only cancels navigation after `showModal()` opens the dialog. Missing support, a missing close button or an unavailable module leaves the ordinary link usable.
 
 Own the styling in the product. Give long notes room to scroll, allow text to wrap and keep the focus outline visible. The [panel styles](../tests/fixtures/dialog/site/panel.css) contain scroll gestures on the dialog and backdrop where supported. The [club page](../tests/fixtures/dialog/pages/other.astro) uses the same behavior in a bottom sheet. Both avoid animation. If adding motion, honor reduced motion locally.
 
+## Declare the pages
+
+In [tests/products.ts](../tests/products.ts), update the existing `site` entry. List only directory paths that render dialogs. The local checks use this list to verify the build and set permissions on the test servers. An undeclared module fails the [document checks](../tests/contracts.test.mjs) with “dialog assets disagree with declared routes” when the site still has its static defaults.
+
+```ts
+{ name: 'site', source: 'src', root: '.checks', dialogs: ['/'] },
+```
+
+Configure [the host](delivery.md#allow-a-dialog-on-one-page) separately in preview and production. Caddy needs both the directory and its explicit index. For a site where the dialog is the only script, use the matching row below. A dialog needs no endpoint or storage.
+
+| Page with the dialog | Setting on `site` | Caddy environment |
+| --- | --- | --- |
+| Home | `dialogs: ['/']` | `SCRIPT_PATHS="/ /index.html"` |
+| Visit | `dialogs: ['/visit/']` | `SCRIPT_PATHS="/visit/ /visit/index.html"` |
+| Neither | Omit `dialogs` | Unset `SCRIPT_PATHS` |
+
 ## Verify or remove
 
-After `pnpm check`, run `pnpm test:browser tests/dialog.spec.ts`. The [Chromium checks](../tests/dialog.spec.ts) cover both presentations, keyboard and pointer interaction, open and closed axe scans, 320 CSS pixels with 200% text, emulated 2× pinch zoom and fallback navigation. Check desktop browser zoom, screen readers and physical touch devices separately.
+Adapt the [product assertions](replacing.md) for your pages, sharing metadata, link text and note. Keep the shared tests and fixtures. Run `pnpm check` and then `pnpm test:browser` after each change. In both preview and production, verify the following.
 
-Remove the dialog markup, module, product styles and `data-dialog` attributes. Keep the links and detail page. Remove any path from `SCRIPT_PATHS` that no longer needs local scripts and rebuild. Verify the destination with scripts disabled. The [native FAQ](../tests/fixtures/dialog/pages/faq.astro) and the text-only replacement exercise pages without dialog assets or permissions.
+* Inspect `.checks/preview/` and `.checks/production/`. Only the enhanced page should reference the dialog module. Check the directory and its explicit index over HTTP. Expect the same page, status 200 and `script-src 'self'` on both. A plain sibling and a missing URL (404) should keep `script-src 'none'` and request no script.
+* In [your browser journey](../tests/product.spec.ts), check the actual module request and tab to the opener at phone and desktop widths. Press Enter. Confirm that Close has focus and Escape returns focus to the opener. Click the link and close button and check focus again.
+* Disable JavaScript, then repeat with JavaScript enabled and the module request blocked. Confirm the request was actually blocked in the second run. In both cases, follow the link to `/notes/#visit`, check the target heading is in view and compare the note with the dialog text.
+
+To move the enhancement, move the import and `<VisitLink />` to `src/pages/visit.astro`. Leave an ordinary link on the home page. Change the route and host settings together. Recheck both old URLs for zero script requests and the restrictive policy.
+
+To remove it, replace the component with the original link and delete the unused component, module call and product styles. Keep the note. Remove the route declaration and both host permissions, preserving any needed for other features. Rebuild and repeat the checks. Look for leftover dialog markup, script files and product-specific CSS in both builds. Follow the link again with scripts on and off.
+
+The [Chromium examples](../tests/dialog.spec.ts) also cover two presentations, open and closed axe scans, 320 CSS pixels with 200% text, emulated 2× pinch zoom and fallback navigation. The [native FAQ](../tests/fixtures/dialog/pages/faq.astro) and text-only replacement stay static. Check desktop browser zoom, screen readers and physical touch devices separately.

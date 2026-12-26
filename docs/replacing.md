@@ -4,8 +4,14 @@ Start with the [visitor brief](building-a-landing.md). A product copy owns the p
 
 1. Replace `src/pages/`, `src/site/` and `public/` together. Keep the [robots endpoint](../src/pages/robots.txt.ts), a home page and a useful 404 page. Remove unused fonts, images, notices and dependencies after checking what the retained fixtures use.
 2. Provide `isIndexable(pathname)` in `src/site/indexing.ts`. Use it for ordinary pages and opt the error page out explicitly. [Astro configuration](../astro.config.ts) uses the same policy for the production sitemap. Preview excludes every page.
-3. Use [Document](../src/platform/assembly/Document.astro) directly or wrap it in a product layout. Keep Tailwind scanning limited to shipping sources. The [text example](../tests/fixtures/text/pages/index.astro) uses system fonts, a native outbound link, a fragment and a relative file link. Its imports resolve in the isolated copy.
-4. Replace `tests/product.test.mjs`, `tests/product-sharing.test.mjs` and `tests/product.spec.ts` with assertions for your own labels, destinations, discovery choices, sharing metadata and observable outcome. Keep external destinations isolated. For a booking link, verify the destination without creating a reservation.
+3. Use [Document](../src/platform/assembly/Document.astro) directly or wrap it in a product layout. Keep Tailwind scanning limited to shipping sources. The [text example](../tests/fixtures/text/pages/index.astro) uses system fonts and native links. Its imports resolve in the isolated copy.
+4. Replace `tests/product.test.mjs`, `tests/product-sharing.test.mjs` and `tests/product.spec.ts` with assertions for your own labels, destinations, discovery choices, sharing metadata and observable outcome. Keep external destinations isolated.
+
+## Check each place a visitor can act
+
+Clear Hour uses one URL for “Book an introduction” near the top and “Schedule an introduction” at the end. The [HTML tests](../tests/text.test.mjs) find each label separately and compare its link with the agreed `https://booking.example/intro`. Keep your expected destination independent of the page value so a mistaken edit fails the test.
+
+In your [browser journey](../tests/text.spec.ts), use your own accessible names and section context. Start fresh for each placement. With scripts off, reach the link by keyboard on narrow and wide layouts, check visible focus and press Enter. Also click each link on a narrow layout. Intercept the destination locally and check the exact URL and response. This proves navigation only. Leave secondary links independent. Here, the explanation targets “Your calendar review” at `#session.details` and office hours open a local text file.
 
 ## Verify the copy
 

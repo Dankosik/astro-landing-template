@@ -1,11 +1,18 @@
 import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { exampleServers, servers } from './servers';
+import { exampleServers, serverFor, servers } from './servers';
 
-async function observe(page: Page, url: string, status = 200, enhanced = false) {
+// The integrated site includes both languages, the optional controls and dialog.
+const sites = [...servers, ...exampleServers.filter(s => s.name === 'integrated')];
+
+async function visit(page: Page, server: (typeof sites)[number], path: string, status = 200) {
   const problems: string[] = [];
-  const { origin } = new URL(url);
+  const { origin, form, dialogs } = server;
+  const url = new URL(path, origin).href;
+  const dialog = dialogs?.includes(path);
+  const enhanced = server.name === 'integrated' ? status === 200 : form?.path === path || dialog;
+  let scriptLoaded = false;
   await page.route(
     target => target.origin !== origin,
     route => route.abort(),
@@ -17,6 +24,7 @@ async function observe(page: Page, url: string, status = 200, enhanced = false) 
   });
   page.on('requestfailed', request => problems.push(`${request.failure()?.errorText} ${request.url()}`));
   page.on('response', response => {
+    if (response.ok() && response.request().resourceType() === 'script') scriptLoaded = true;
     if (response.status() < 400) return;
     if (response.url() === url && response.request().isNavigationRequest() && response.status() === status)
       return;
@@ -38,14 +46,13 @@ async function observe(page: Page, url: string, status = 200, enhanced = false) 
       console.error(`CSP ${event.effectiveDirective} ${event.blockedURI}`);
     });
   });
+  expect((await page.goto(url))?.status()).toBe(status);
+  if (dialog) expect(scriptLoaded, `Missing dialog script on ${url}`).toBe(true);
   return problems;
 }
 
-// The integrated site includes both languages, the optional controls and dialog.
-for (const { name, mode, root, origin, form } of [
-  ...servers,
-  ...exampleServers.filter(s => s.name === 'integrated'),
-]) {
+for (const server of sites) {
+  const { name, mode, root, origin } = server;
   for (const file of globSync('**/*.html', { cwd: root }).sort()) {
     const path = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
     const url = new URL(path, origin).href;
@@ -53,16 +60,10 @@ for (const { name, mode, root, origin, form } of [
     test.describe(`${name} ${mode} ${path}`, () => {
       for (const width of [320, 390, 768, 1440]) {
         test(`resources, reflow and keyboard access at ${width}px`, async ({ page }) => {
-          const problems = await observe(
-            page,
-            url,
-            status,
-            name === 'integrated' ? status === 200 : form?.path === path,
-          );
           const reduce = width === 320 || width === 768;
           await page.setViewportSize({ width, height: 850 });
           await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
-          expect((await page.goto(url))?.status()).toBe(status);
+          const problems = await visit(page, server, path, status);
           await page.evaluate(() => document.fonts.ready);
           for (const image of await page.locator('img').all()) {
             if ((await image.getAttribute('loading')) === 'lazy') await image.scrollIntoViewIfNeeded();
@@ -117,8 +118,7 @@ test('a policy block, a missing resource and an exception have distinct diagnost
   page,
   baseURL,
 }) => {
-  const problems = await observe(page, `${baseURL}/`);
-  await page.goto('/');
+  const problems = await visit(page, serverFor('site', 'preview'), '/');
   expect(problems).toEqual([]);
   await page.evaluate(() => {
     new Image().src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';

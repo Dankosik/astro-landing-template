@@ -8,13 +8,14 @@ import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
-import { formEnv, products } from './products.ts';
+import { examples, formEnv, products, scriptEnv } from './products.ts';
 
 const container = process.env.DELIVERY_CONTAINER === '1';
 const production = 'landing.example';
 const local = '127.0.0.1';
 const csp =
   "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const localScripts = csp.replace("script-src 'none'", "script-src 'self'");
 
 async function nativeServer(t, dir, host, env) {
   const port = 4491;
@@ -80,8 +81,9 @@ async function request(port, host, path, etag) {
   return { status: res.statusCode, headers: res.headers, body: await buffer(res) };
 }
 
-for (const { name, root, form } of products) {
-  if (container && name !== 'site' && !form) continue;
+const sites = [...products, ...examples.filter(example => example.name === 'dialog')];
+for (const { name, root, form, dialogs = [] } of sites) {
+  if (container && name !== 'site' && !form && !dialogs.length) continue;
   for (const [mode, configured] of [
     ['preview', ''],
     ['preview', production],
@@ -92,7 +94,7 @@ for (const { name, root, form } of products) {
       const dir = mkdtempSync('.checks/delivery-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
       cpSync(source, `${dir}/dist`, { recursive: true });
-      const env = formEnv(form, mode);
+      const env = { ...formEnv(form, mode), ...scriptEnv(dialogs) };
       const server = container
         ? dockerServer(t, dir, source, configured, env)
         : await nativeServer(t, dir, configured, env);
@@ -118,21 +120,27 @@ for (const { name, root, form } of products) {
         return [`/${path}`, file];
       });
       assert.ok(files.includes('index.html') && files.includes('404.html'));
+      for (const page of form ? [...dialogs, form.path] : dialogs)
+        assert.ok(
+          routes.some(([path]) => path === page),
+          page,
+        );
       for (const host of [production, 'other.example']) {
         const check = async (path, status, cache) => {
           const { status: actual, headers, body } = await request(server.port, host, path);
           const label = `${host}${path}`;
           assert.equal(actual, status, label);
           assert.equal(headers['cache-control'], cache, label);
+          const page = path.replace(/\/index\.html$/, '/');
           const enabled =
-            form &&
-            [form.path, `${form.path}index.html`].includes(path) &&
-            (mode === 'production' ? host === configured : !configured);
-          const policy = enabled
-            ? csp
-                .replace("script-src 'none'", "script-src 'self'")
-                .replace("form-action 'none'", `form-action ${form[mode]}; connect-src ${form[mode]}`)
-            : csp;
+            form && form.path === page && (mode === 'production' ? host === configured : !configured);
+          let policy = status === 200 && dialogs.includes(page) ? localScripts : csp;
+          if (enabled) {
+            policy = localScripts.replace(
+              "form-action 'none'",
+              `form-action ${form[mode]}; connect-src ${form[mode]}`,
+            );
+          }
           assert.equal(headers['content-security-policy'], policy, label);
           assert.equal(headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()', label);
           assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', label);
@@ -141,12 +149,15 @@ for (const { name, root, form } of products) {
           assert.equal(headers['x-robots-tag'], protectedHost ? 'noindex, nofollow' : undefined, label);
           return { headers, body };
         };
-        if (form) await check(`${form.path}index.html`, 200, 'no-cache');
         for (const [path, file] of routes) {
           if (file === '404.html') continue;
           const cache = path.startsWith('/_astro/') ? 'public, max-age=31536000, immutable' : 'no-cache';
           const { body } = await check(path, 200, cache);
           assert.ok(body.equals(readFileSync(`${source}/${file}`)), path);
+          if (path.endsWith('/')) {
+            const index = await check(`${path}index.html`, 200, cache);
+            assert.ok(index.body.equals(body), path);
+          }
           // Even a preview served under the configured production host retains its HTML directive.
           if (mode === 'preview' && file.endsWith('.html')) {
             assert.match(load(body)('meta[name=robots]').attr('content'), /noindex/, path);
