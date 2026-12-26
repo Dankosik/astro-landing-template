@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320">
+  <title>Marbling comb study in carmine</title>
+  <defs>
+    <pattern id="feather" width="80" height="160" patternUnits="userSpaceOnUse">
+      <path fill="#ba2041" d="M40 0Q0 160 0 80Q0 0 40 0Q80 0 80 80Q80 160 40 0"/>
+    </pattern>
+  </defs>
+  <path fill="#f3d9aa" d="M0 0h640v320H0z"/>
+  <path fill="url(#feather)" d="M0 0h640v320H0z"/>
+</svg>

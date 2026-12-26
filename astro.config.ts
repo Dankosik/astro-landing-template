@@ -1,6 +1,7 @@
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
+import { documentMarkdown } from './src/platform/markdown/document';
 import { productionOrigin } from './src/platform/seo/origin';
 import { isIndexable } from './src/site/indexing';
 
@@ -12,6 +13,7 @@ export default defineConfig({
   trailingSlash: 'always',
   compressHTML: true,
   build: { inlineStylesheets: 'never' },
+  markdown: { syntaxHighlight: false, processor: documentMarkdown },
   integrations: site ? [sitemap({ filter: url => isIndexable(new URL(url).pathname) })] : [],
   vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
 });

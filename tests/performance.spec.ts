@@ -1,4 +1,5 @@
 import { expect, type Page, type Request, test } from '@playwright/test';
+import { expectations } from './products.ts';
 import { servers } from './servers';
 
 declare global {
@@ -38,7 +39,8 @@ async function coldLoad(page: Page, origin: string) {
   await page.waitForFunction(() => window.loadSample.lcp);
 }
 
-for (const { name, origin, dialogs } of servers.filter(server => server.mode === 'production')) {
+for (const server of servers.filter(server => server.mode === 'production')) {
+  const { name, mode, origin } = server;
   for (const width of [390, 1440]) {
     test(`cold load ${name} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 850 });
@@ -54,7 +56,7 @@ for (const { name, origin, dialogs } of servers.filter(server => server.mode ===
         bytes[type] = (bytes[type] ?? 0) + (await request.sizes()).responseBodySize;
       }
       expect(bytes.document).toBeGreaterThan(0);
-      if (dialogs?.includes('/')) expect(bytes.script).toBeGreaterThan(0);
+      if (expectations(server, mode, '/').entries.length) expect(bytes.script).toBeGreaterThan(0);
       else expect(bytes.script).toBe(0);
       console.log(JSON.stringify({ name, width, ...paint, bytes }));
     });

@@ -1,0 +1,26 @@
+---
+import Gallery from '../site/Gallery.astro';
+import Layout from '../site/Layout.astro';
+import { portfolio } from '../site/portfolio';
+
+const { services, projects } = await portfolio();
+---
+
+<Layout
+  title="Print and illustration"
+  description="Browse drawings, prints and handmade books from Offset Studio."
+>
+  <h1>
+    Small editions.
+    <br />
+    <em>Bold ink.</em>
+  </h1>
+  <section id="projects">
+    <h2>Projects</h2>
+    <Gallery entries={projects.map(({ project }) => project)} />
+  </section>
+  <section id="services">
+    <h2>Services</h2>
+    <Gallery entries={services} />
+  </section>
+</Layout>

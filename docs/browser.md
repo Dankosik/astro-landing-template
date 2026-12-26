@@ -1,6 +1,6 @@
 # Browser checks
 
-Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399 and 4430–4441. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
+Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4403 and 4430–4441. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
 
 The automated target is the Chromium bundled with the locked Playwright version. The examples require native links, keyboard access and a download. Their automated checks use Chromium's layout shift and largest contentful paint observations. No product brief establishes a wider browser matrix. Choose additional engines and devices from the adopting site's audience. Physical iOS, Android, Firefox, Safari, assistive technology and real browser zoom remain unverified.
 
@@ -9,6 +9,14 @@ The automated target is the Chromium bundled with the locked Playwright version.
 * [Shared checks](../tests/site.spec.ts) discover HTML from each build. They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
 * Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
 * Keep the actual action in the product tests. With JavaScript disabled, the [text example](../tests/text.spec.ts) follows both booking links by keyboard and also tests pointer activation on a narrow screen. Playwright fulfills the reserved destination locally. This proves navigation only.
+
+### Declare exceptional behavior
+
+Ordinary pages need no test entry. For a native POST, add `form: { ...contact, enhanced: false }` to the `site` entry in [tests/products.ts](../tests/products.ts). Use the [local actions](building-a-landing.md#add-one-managed-form) and omit the enhancement script. For a managed form with the local module, use `form: contact`. Override `path` for another directory and use `additionalPaths` for translations that post to the same destination. A [dialog](dialog.md#declare-the-pages) needs only its own list of routes.
+
+The [artifact checks](../tests/contracts.test.mjs) compare each page's submission target and module roles with the declaration. They follow static and lazy imports and reject unreferenced JavaScript. The [module checks](../tests/modules.ts) recognize the built-in behaviors by their browser APIs, selectors and imports. Review them when changing the controls or bundler. Chromium checks the actual form and loaded module responses before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Test actual submission, focus, consent and withdrawal in the corresponding product journey.
+
+Keep product-specific assertions in a dedicated `tests/*.test.mjs` file. Import `products` and `modes` from `./products.ts`, select the relevant product, then compare its source under `product.source` with each build under `${product.root}/${mode}`. The [shared document checks](../tests/contracts.test.mjs) continue to run independently.
 
 ## Review the visitor journey
 
@@ -34,6 +42,8 @@ The [builder](../tests/build.ts) makes isolated copies under `.checks/`. The ori
 | `integrated` | Both permissions, dialog, translated URLs and durable production acceptance | [Combined journey](../tests/integrated.spec.ts) and [shared checks](../tests/site.spec.ts) |
 
 The last four profiles overlay [product consent and submission code](../tests/fixtures/options/) on the [consultancy](../tests/fixtures/consultancy/). The integrated profile also supplies a [localized dialog](../tests/fixtures/integrated/Details.astro). Its preview posts to a managed sandbox. Production posts through Caddy to a disposable SQLite process. Ports 4420–4429 are reserved for managed stand-ins, 4470–4471 for the collectors and 4480 for the service. Run the suites together in one Playwright invocation so each owns its listeners.
+
+The two [content examples](content/authoring.md) use the static policy. The [journal journey](../tests/editorial.spec.ts) follows archive pages, authors, topics and heading links. The [studio journey](../tests/portfolio.spec.ts) follows a service to a project and back. Both use the keyboard with scripts disabled.
 
 The [artifact checks](../tests/contracts.test.mjs) inspect every profile for unexpected executable code, external resources, broken links and discovery mismatches. The combined journey checks the saved fields directly in SQLite, interrupts a reply after commit, repeats a counted key and compares the events received by a separate HTTP server. The remaining [persistence tests](../tests/first-party.test.mjs) run without a browser.
 
