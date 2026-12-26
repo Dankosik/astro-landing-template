@@ -6,29 +6,29 @@ interface Activation {
   send?: typeof postEvent;
 }
 
-export function measure(context: EventContext) {
+export function measure(context: EventContext): (event: EventName) => void {
+  if (context.origin !== location.origin) return () => {};
+
   let active: Activation | undefined;
 
-  if (context.origin === location.origin) {
-    observeConsent(({ analytics }) => {
-      if (!analytics) {
-        active?.controller.abort();
-        active = undefined;
-      } else if (!active) {
-        const current: Activation = { controller: new AbortController() };
-        active = current;
-        void import('./plausible-event.ts')
-          .then(adapter => {
-            if (active === current && currentConsent().analytics) current.send = adapter.postEvent;
-          })
-          .catch(() => {
-            // Blocking the optional module leaves the form and links intact.
-          });
-      }
-    });
-  }
+  observeConsent(({ analytics }) => {
+    if (!analytics) {
+      active?.controller.abort();
+      active = undefined;
+    } else if (!active) {
+      const current: Activation = { controller: new AbortController() };
+      active = current;
+      void import('./plausible-event.ts')
+        .then(adapter => {
+          if (active === current && currentConsent().analytics) current.send = adapter.postEvent;
+        })
+        .catch(() => {
+          // Blocking the optional module leaves the form and links intact.
+        });
+    }
+  });
 
-  return (event: EventName) => {
+  return event => {
     if (!active?.send || !currentConsent().analytics) return;
     void active.send(context, event, active.controller.signal).catch(() => {
       // Best effort only. Never retry a submission because reporting failed.
