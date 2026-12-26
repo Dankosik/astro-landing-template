@@ -307,6 +307,10 @@ test('only declared dialog routes may load the dialog module', () => {
     /\/ expected modules/,
   );
   assert.throws(() => visit(`${panel}${script}<a onclick="open()">Note</a>`), /inline handler/);
+  for (const extra of ['import "./other.js"', 'export * from "./other.js"', 'import("./other.js")']) {
+    assets.set('/_astro/note.js', inspectModule(`panel.showModal(); ${extra}`));
+    assert.throws(() => visit(panel + script), /visit\/ expected imports \[\], found \[unknown\]/, extra);
+  }
 });
 
 test('native POST needs no module, and a different module cannot stand in for the enhancement', () => {
