@@ -4,6 +4,7 @@ import { isIndexable } from '../site/indexing';
 import '../site/theme.css';
 
 const booking = 'https://booking.example/intro';
+const bookingStyle = 'inline-block bg-green-900 px-5 py-3 font-bold text-white outline-green-900';
 ---
 
 <Document
@@ -16,7 +17,7 @@ const booking = 'https://booking.example/intro';
   <p class="font-bold">Clear Hour</p>
   <h1>Which meetings could you drop?</h1>
   <p>Bring your team’s calendar. We’ll find one meeting to shorten, combine or cancel.</p>
-  <a class="inline-block bg-green-900 px-5 py-3 font-bold text-white" href={booking}>
+  <a class={bookingStyle} href={booking}>
     Book an introduction
   </a>
   <p>
@@ -29,7 +30,7 @@ const booking = 'https://booking.example/intro';
   <p>
     <a href="./availability.txt">Check our office hours (text file)</a>
   </p>
-  <a class="inline-block bg-green-900 px-5 py-3 font-bold text-white" href={booking}>
+  <a class={bookingStyle} href={booking}>
     Schedule an introduction
   </a>
 </Document>
