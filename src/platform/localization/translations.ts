@@ -41,8 +41,11 @@ export function translations<L extends string, Message extends string, Page exte
       const path = paths[page][locale];
       if (!path) throw new Error(`Missing path for ${locale}: ${page}`);
       const url = URL.parse(path, 'https://example.org');
-      if (url?.pathname !== path || !path.endsWith('/') || path.startsWith('//') || seen.has(path)) {
-        throw new Error(`Invalid or duplicate path for ${locale}: ${page} (${path})`);
+      if (url?.pathname !== path || !path.endsWith('/') || path.startsWith('//')) {
+        throw new Error(`Invalid path for ${locale}: ${page} (${path})`);
+      }
+      if (seen.has(path)) {
+        throw new Error(`Duplicate path for ${locale}: ${page} (${path})`);
       }
       seen.add(path);
       return { locale, path, ...locales[locale] };

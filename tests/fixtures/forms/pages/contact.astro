@@ -43,10 +43,11 @@ const action = Astro.site ? 'http://127.0.0.1:4411/s/test' : 'http://127.0.0.1:4
   </form>
   <script>
     import { enhanceForm } from '../platform/forms/enhance';
+    import { submitForm } from '../platform/forms/formcarry';
 
     const form = document.querySelector<HTMLFormElement>('#contact');
     if (form) {
-      enhanceForm(form, {
+      const messages = {
         fields: {
           email: 'Check the email address or use a different one.',
           message: 'Please revise your description of the damage.',
@@ -57,7 +58,8 @@ const action = Astro.site ? 'http://127.0.0.1:4411/s/test' : 'http://127.0.0.1:4
         rateLimited: 'The receiver rejected your request. Wait at least 15 seconds before sending again.',
         uncertain:
           'We can’t confirm acceptance. Check with the demo operator before sending again to avoid duplicates.',
-      });
+      };
+      enhanceForm(form, messages, { submit: submitForm });
     }
   </script>
 </Layout>

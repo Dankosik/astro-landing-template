@@ -50,7 +50,7 @@ If preparing or sending the request throws or rejects, the enhancement restores 
 
 ## Privacy and attribution
 
-The [implementation guide](privacy.md) describes the two permission categories, a Plausible adapter and optional campaign fields. Use the selectable [form enhancement](../src/platform/forms/form.ts) to add approved fields at submission and count only a fresh acceptance. Keep the existing [managed entry point](../src/platform/forms/enhance.ts) when no additional behavior is needed.
+The [implementation guide](privacy.md) describes the two permission categories, a Plausible adapter and optional campaign fields. The [form enhancement](../src/platform/forms/enhance.ts) takes the chosen receiver adapter as `submit`. Add `extraFields` to supply approved campaign fields at submission or `onAccepted` to count only a fresh acceptance.
 
 Keep third-party requests, preconnects, cookies and event buffering off by default. A product chooses providers, permitted fields, purposes and consent requirements for its audience. Never forward a raw URL, referrer or form payload as analytics metadata. Page-local attribution disappears on a full navigation. Do not promise first-touch attribution across pages without an explicit design.
 

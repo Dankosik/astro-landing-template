@@ -1,6 +1,9 @@
 <script>
   import { enhanceForm } from '../platform/forms/enhance';
+  import { submitForm } from '../platform/forms/formcarry';
 
   const form = document.querySelector<HTMLFormElement>('#contact');
-  if (form?.dataset.messages) enhanceForm(form, JSON.parse(form.dataset.messages));
+  if (form?.dataset.messages) {
+    enhanceForm(form, JSON.parse(form.dataset.messages), { submit: submitForm });
+  }
 </script>

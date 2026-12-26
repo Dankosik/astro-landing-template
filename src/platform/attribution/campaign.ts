@@ -35,7 +35,23 @@ function approvedFields(value: unknown, policy: Policy): value is Fields {
   );
 }
 
-export function attribution({ origin, recipient, mode, lifetimeMs, fields }: Options) {
+function activeTouch(touch: unknown, policy: Policy, now: number, lifetimeMs: number) {
+  if (
+    !touch ||
+    typeof touch !== 'object' ||
+    !('expires' in touch) ||
+    typeof touch.expires !== 'number' ||
+    !('fields' in touch) ||
+    !approvedFields(touch.fields, policy)
+  ) {
+    return;
+  }
+  const remaining = touch.expires - now;
+  if (!(remaining > 0 && remaining <= lifetimeMs)) return;
+  return { fields: touch.fields, remaining };
+}
+
+export function attribution({ origin, recipient, mode, lifetimeMs, fields: policy }: Options) {
   if (origin !== location.origin) return () => ({});
 
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -50,26 +66,21 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields }: Opt
     if (mode === 'tab') removeFromTab('campaign');
   }
 
+  function scheduleClear(remaining: number) {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(clear, remaining);
+  }
+
   function read(): Fields | undefined {
     const touch = mode === 'page' ? local : readFromTab('campaign');
     if (touch === undefined) return;
-    if (
-      touch &&
-      typeof touch === 'object' &&
-      'expires' in touch &&
-      typeof touch.expires === 'number' &&
-      'fields' in touch &&
-      approvedFields(touch.fields, fields)
-    ) {
-      const remaining = touch.expires - Date.now();
-      if (remaining > 0 && remaining <= lifetimeMs) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(clear, remaining);
-        return { ...touch.fields };
-      }
+    const active = activeTouch(touch, policy, Date.now(), lifetimeMs);
+    if (!active) {
+      clear();
+      return;
     }
-    clear();
-    return undefined;
+    scheduleClear(active.remaining);
+    return { ...active.fields };
   }
 
   window.addEventListener('pagehide', () => {
@@ -78,19 +89,19 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields }: Opt
     canCapture = false;
   });
   observeConsent(({ marketing }) => {
-    if (!marketing) {
+    if (!marketing || !Number.isFinite(lifetimeMs) || lifetimeMs <= 0) {
       clear();
       return;
     }
     const capture = canCapture;
     canCapture = false;
     if (read() || !capture) return;
-    const approved = campaignFields(location.search, fields);
+    const approved = campaignFields(location.search, policy);
     if (!approved) return;
     const touch = { fields: approved, expires: Date.now() + lifetimeMs };
     if (mode === 'page') local = touch;
-    else saveInTab('campaign', touch);
-    read();
+    else if (!saveInTab('campaign', touch)) return;
+    scheduleClear(lifetimeMs);
   });
 
   return (action: string): Fields => {

@@ -133,6 +133,16 @@ test('first touch survives navigation, a second campaign and reload without anal
   expect(tracking).toEqual([]);
 });
 
+test('a newly saved campaign expires without another navigation or submission', async ({ page }) => {
+  await page.goto(`/${query}`);
+  await page.clock.install();
+  await page.locator('#marketing').check();
+  await page.clock.fastForward('29:00');
+  expect(await campaign(page)).toHaveProperty('fields', spring);
+  await page.clock.fastForward('01:01');
+  expect(await campaign(page)).toBeNull();
+});
+
 test('expiry clears first touch in an open tab and Back cannot restore it', async ({ page, live }) => {
   await page.goto(`/${query}`);
   await page.locator('#marketing').check();
