@@ -1,5 +1,6 @@
 ---
 import Document from '../platform/assembly/Document.astro';
+import artwork from './high-pass.png';
 import { isIndexable } from './indexing';
 import './theme.css';
 
@@ -10,14 +11,24 @@ interface Props {
 }
 
 const { title, description, error } = Astro.props;
+const website =
+  Astro.url.pathname === '/' && Astro.site
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'Terrain Press',
+        url: Astro.site.href,
+      }
+    : undefined;
 ---
+
 <Document
-  language="en"
+  language="en-US"
   title={`${title} · Terrain Press`}
   description={description}
   indexable={!error && isIndexable(Astro.url.pathname)}
-  shareImage="/high-pass.png"
-  shareImageAlt="A vermilion sun above layers of blue mountain peaks"
+  shareImage={{ asset: artwork, alt: 'A vermilion sun above layers of blue mountain peaks' }}
+  jsonLd={website}
   skipLabel="Skip to content"
 >
   <link slot="head" rel="icon" href="/mark.svg" type="image/svg+xml" />
@@ -26,11 +37,15 @@ const { title, description, error } = Astro.props;
       <img src="/mark.svg" alt="" width="34" height="32" />
       Terrain Press
     </a>
-    <a class="text-sm font-medium underline-offset-4 hover:underline" href="/printing/">Print guide ↗</a>
+    <a class="text-sm font-medium underline-offset-4 hover:underline" href="/printing/">
+      Print guide ↗
+    </a>
   </header>
   <slot />
   <footer slot="footer" class="flex justify-between gap-4 border-t border-line py-5 text-sm text-muted">
     <span>© Terrain Press</span>
-    <a href="/privacy/" class="underline-offset-4 hover:underline">Privacy</a>
+    <a href="/privacy/" class="underline-offset-4 hover:underline">
+      Privacy
+    </a>
   </footer>
 </Document>
