@@ -10,7 +10,7 @@ Start with a visitor, an offer and one action. The site owns every visual decisi
 
 Choose **Use this template** on GitHub to create your own repository. Clone it and open the project directory.
 
-Use Node from `.tool-versions` and the pnpm release in the package manifest. With mise, run `mise install` for Node and the Caddy reference server. Commands assume a POSIX shell.
+Use Node from `.tool-versions` and the pnpm release in the package manifest. With mise, run `mise install` for Node, the Caddy reference server and the repository checks. Commands assume a POSIX shell.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -20,6 +20,8 @@ pnpm dev
 The sample is a small print studio offering a downloadable poster. [Replace it in full](docs/replacing.md). Its layout, artwork, type and copy belong to the example. There is no dependency on another checkout, a hosted service or a runtime JavaScript framework.
 
 ## Verify and build
+
+Run `pnpm check:quick` during development. It checks source, root types, import boundaries and the local form receiver without building the sites or starting Caddy. Before shipping, run the full checks below.
 
 ```sh
 pnpm exec playwright install chromium

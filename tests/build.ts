@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, rmSync } from 'node:fs';
-import { products } from './products.mjs';
+import { modes, products } from './products.ts';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
@@ -20,7 +20,7 @@ for (const { name, source, root } of products) {
     execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit' });
   }
 
-  for (const mode of ['preview', 'production']) {
+  for (const mode of modes) {
     console.log(`Building ${name} (${mode})`);
     execFileSync('astro', ['build', '--outDir', fixture ? mode : `${root}/${mode}`], {
       cwd: fixture ? root : '.',

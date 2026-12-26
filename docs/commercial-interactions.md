@@ -1,6 +1,6 @@
 # Commercial interactions
 
-The reference site uses a direct download. A product can opt into a [Formcarry adapter](../src/platform/forms/formcarry.ts) on a form page. The [loopback receiver](../tests/receiver.mjs) exists only for tests. The template supplies no live destination, tracker or consent store.
+The reference site uses a direct download. A product can opt into a [Formcarry adapter](../src/platform/forms/formcarry.ts) on a form page. The [loopback receiver](../tests/receiver.ts) exists only for tests. The template supplies no live destination, tracker or consent store.
 
 ## Choose the smallest useful contract
 

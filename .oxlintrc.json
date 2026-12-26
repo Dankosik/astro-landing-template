@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": { "typeAware": true },
+  "categories": { "correctness": "off" },
+  "overrides": [
+    {
+      "files": ["**/*.ts"],
+      "rules": { "typescript/no-floating-promises": "error" }
+    }
+  ]
+}

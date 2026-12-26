@@ -1,5 +1,6 @@
 {
-  "extends": "astro/tsconfigs/strict",
+  "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": { "erasableSyntaxOnly": true },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist", ".checks", "tests/fixtures"]
 }

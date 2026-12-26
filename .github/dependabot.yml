@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      tailwind:
+        patterns: [tailwindcss, '@tailwindcss/*']
+        update-types: [minor, patch]
+      oxlint:
+        patterns: [oxlint, oxlint-tsgolint]
+        update-types: [minor, patch]
+      prettier:
+        patterns: [prettier, prettier-plugin-astro]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]

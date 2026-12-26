@@ -62,7 +62,7 @@ export function enhanceForm(form: HTMLFormElement, messages: Messages) {
         input.setAttribute('aria-invalid', 'true');
         error.textContent = message;
       }
-      invalid[0].input.focus();
+      invalid[0]?.input.focus();
       return;
     }
     if (result.status === 'accepted') form.reset();

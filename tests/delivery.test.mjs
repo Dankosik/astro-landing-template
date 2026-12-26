@@ -8,7 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
-import { formEnv, products } from './products.mjs';
+import { formEnv, products } from './products.ts';
 
 const container = process.env.DELIVERY_CONTAINER === '1';
 const production = 'landing.example';

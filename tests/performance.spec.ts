@@ -4,11 +4,14 @@ import { servers } from './servers';
 declare global {
   interface Window {
     loadSample: {
-      lcp?: { tag?: string; url: string; ms: number };
+      lcp?: { tag: string | undefined; url: string; ms: number };
       shifts: number[];
     };
   }
 }
+
+// Tracing changes the load timings we sample here.
+test.use({ trace: 'off' });
 
 async function coldLoad(page: Page, origin: string) {
   await page.route(

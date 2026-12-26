@@ -2,6 +2,31 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 
+type ReceiverMode =
+  | 'accepted'
+  | 'rejected'
+  | 'limited'
+  | 'lost-before'
+  | 'lost-after'
+  | 'html'
+  | 'malformed'
+  | 'incomplete'
+  | 'conflict'
+  | 'server'
+  | 'redirect'
+  | 'delayed'
+  | 'no-cors';
+
+interface Receiver {
+  mode: ReceiverMode;
+  action: string;
+  requests: { origin: string | undefined; enhanced: boolean; body: string }[];
+  readonly observed: number;
+  accepted: number;
+  release(): void;
+  close(): Promise<void>;
+}
+
 const acknowledgement = {
   code: 200,
   status: 'success',
@@ -17,12 +42,11 @@ const refusal = {
 };
 
 // Each test owns a separate loopback server and supplies only synthetic data.
-export async function startReceiver({ origin, port = 0 }) {
-  const pending = Promise.withResolvers();
-  const receiver = {
+export async function startReceiver({ origin, port = 0 }: { origin: string; port?: number }) {
+  const pending = Promise.withResolvers<void>();
+  const receiver: Receiver = {
     mode: 'accepted',
     action: '',
-    /** @type {{ origin?: string, enhanced: boolean, body: string }[]} */
     requests: [],
     get observed() {
       return this.requests.length;
@@ -38,9 +62,9 @@ export async function startReceiver({ origin, port = 0 }) {
     },
   };
   const server = createServer(async (req, res) => {
-    const html = (heading, detail = '') =>
+    const html = (heading: string, detail = '') =>
       res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<h1>${heading}</h1><p>${detail}</p>`);
-    const json = async (status, data) => {
+    const json = async (status: number, data: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
       if (receiver.mode === 'delayed') {
         res.flushHeaders();
@@ -48,7 +72,7 @@ export async function startReceiver({ origin, port = 0 }) {
       }
       res.end(JSON.stringify(data));
     };
-    const redirect = location => res.writeHead(303, { Location: location }).end();
+    const redirect = (location: string) => res.writeHead(303, { Location: location }).end();
     if (receiver.mode !== 'no-cors') res.setHeader('Access-Control-Allow-Origin', origin);
     // Following an unexpected redirect would yield a convincing but unrelated acknowledgement.
     if (req.method === 'GET' && req.url === '/other') return json(200, acknowledgement);
@@ -104,6 +128,8 @@ export async function startReceiver({ origin, port = 0 }) {
   });
   server.listen(port, '127.0.0.1');
   await once(server, 'listening');
-  receiver.action = `http://127.0.0.1:${server.address().port}/s/test`;
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a TCP listener');
+  receiver.action = `http://127.0.0.1:${address.port}/s/test`;
   return receiver;
 }
