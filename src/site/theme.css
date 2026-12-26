@@ -51,6 +51,11 @@
     margin-bottom: 2rem;
   }
 
-  .article p + p { margin-top: 1rem; }
-  .article a { text-decoration: underline; text-underline-offset: 0.2em; }
+  .article p + p {
+    margin-top: 1rem;
+  }
+  .article a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
