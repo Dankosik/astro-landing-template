@@ -8,7 +8,7 @@ const triggers = [
   { path: '/', name: 'Check the price', id: 'price', title: 'Garden planning fees' },
   { path: '/', name: 'Review the visit plan', id: 'visit', title: 'The site visit' },
   { path: '/other/', name: 'View fees', id: 'price', title: 'Garden planning fees' },
-];
+] as const;
 
 test('each opener restores focus on Escape and explicit close, including the second presentation', async ({
   page,
