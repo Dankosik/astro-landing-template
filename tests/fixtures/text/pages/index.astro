@@ -1,0 +1,28 @@
+---
+import Document from '../platform/assembly/Document.astro';
+import { isIndexable } from '../site/indexing';
+import '../site/theme.css';
+---
+
+<Document
+  language="en"
+  title="Meeting reviews for small teams · Clear Hour"
+  description="Bring your weekly calendar to a Clear Hour review and find time for focused work."
+  indexable={isIndexable(Astro.url.pathname)}
+  skipLabel="Skip to main content"
+>
+  <p class="font-bold">Clear Hour</p>
+  <h1>Which meetings could you drop?</h1>
+  <p>Bring your team’s calendar. We’ll find one meeting to shorten, combine or cancel.</p>
+  <a class="inline-block bg-green-900 px-5 py-3 font-bold text-white" href="https://booking.example/intro">
+    Book an introduction
+  </a>
+  <p>
+    <a href="#session.details">What happens in a review?</a>
+  </p>
+  <h2 id="session.details" class="text-xl font-bold">
+    Your calendar review
+  </h2>
+  <p>In one hour, we’ll map out who needs to meet and which updates can go in writing.</p>
+  <a href="./availability.txt">Check our office hours (text file)</a>
+</Document>

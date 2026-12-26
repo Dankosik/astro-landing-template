@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { globSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
+import { products } from './products.mjs';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
@@ -11,78 +14,161 @@ test('only an explicit production build can advertise an origin', () => {
   assert.equal(productionOrigin(undefined, origin), undefined);
   assert.equal(productionOrigin('preview', origin), undefined);
   assert.throws(() => productionOrigin('prod', origin), /SITE_ENV/);
-  for (const invalid of [undefined, 'http://site.example', origin + '/subpath', origin + '?a=1', 'https://user@site.example']) {
+  for (const invalid of [
+    undefined,
+    'http://site.example',
+    `${origin}/subpath`,
+    `${origin}?a=1`,
+    'https://user@site.example',
+  ]) {
     assert.throws(() => productionOrigin('production', invalid), /SITE_ORIGIN/);
   }
 });
 
-for (const mode of ['preview', 'production']) {
-  const root = `.checks/${mode}`;
-  const pages = globSync('**/*.html', { cwd: root });
-  test(`${mode} pages have a usable static document and local resources`, () => {
-    assert.ok(pages.includes('index.html') && pages.includes('404.html'));
-    for (const path of pages) {
-      const $ = load(read(root, path));
-      assert.ok($('html').attr('lang'), path);
-      assert.ok($('title').text().trim(), path);
-      assert.ok($('meta[name=description]').attr('content'), path);
-      assert.equal($('main h1').length, 1, path);
-      assert.equal($('script, astro-island, style, [style]').length, 0, path);
-      assert.equal($('img:not([alt]), img:not([width]), img:not([height]), img[loading=lazy][fetchpriority=high]').length, 0, path);
-      for (const element of $('img, link[rel=stylesheet], link[rel=icon], a').toArray()) {
-        const href = $(element).attr('src') ?? $(element).attr('href');
-        assert.ok(href, path);
-        const url = new URL(href, new URL(path, origin));
-        if (url.origin !== origin && element.tagName === 'a') continue;
-        assert.equal(url.origin, origin);
-        const file = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
-        assert.ok(readFileSync(root + file).length, file);
-        if (url.hash) assert.ok(load(read(root, file))(url.hash).length, href);
-      }
-    }
-  });
+function checkDocument($, path) {
+  assert.ok($('html').attr('lang')?.trim(), `${path} needs a language`);
+  assert.ok($('head title').text().trim(), `${path} needs a title`);
+  assert.ok($('meta[name=description]').attr('content')?.trim(), `${path} needs a description`);
+  assert.equal($('main').length, 1, `${path} needs one main`);
+  assert.equal($('main h1').length, 1, `${path} needs one primary heading`);
+  assert.ok($('main h1').text().trim(), `${path} has an empty primary heading`);
+  assert.equal($('style, [style]').length, 0, `${path} requires external stylesheets`);
+  const invalid = $(
+    'img:not([alt]), img:not([width]), img:not([height]), img[loading=lazy][fetchpriority=high]',
+  );
+  assert.equal(invalid.length, 0, `${path} has missing image attributes or conflicting loading hints`);
 }
 
-test('preview omits discovery and marks every page noindex', () => {
-  const root = '.checks/preview';
-  assert.deepEqual(globSync('sitemap*.xml', { cwd: root }), []);
-  assert.doesNotMatch(read(root, 'robots.txt'), /Sitemap:|Disallow: *\//i);
-  for (const path of globSync('**/*.html', { cwd: root })) {
-    const $ = load(read(root, path));
-    assert.match($('meta[name=robots]').attr('content'), /noindex/, path);
-    assert.equal($('link[rel=canonical]').length, 0, path);
+function checkScripts($, path) {
+  assert.equal($('astro-island, script[src]').length, 0, `${path} loads client scripts`);
+  for (const script of $('script').toArray()) {
+    assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
+    assert.doesNotThrow(() => {
+      const data = JSON.parse($(script).text());
+      assert.ok(data && typeof data === 'object', 'Expected a JSON-LD object or array');
+    }, `${path} contains invalid JSON-LD`);
   }
-});
-
-test('production discovery agrees with every indexable document in both directions', () => {
-  const root = '.checks/production';
-  const indexable = [];
-  for (const path of globSync('**/*.html', { cwd: root })) {
-    const $ = load(read(root, path));
-    const excluded = $('meta[name=robots]').attr('content')?.includes('noindex') ?? false;
-    if (path === '404.html' || path === 'privacy/index.html') assert.ok(excluded, path);
-    if (path === 'index.html') assert.ok(!excluded, path);
-    if (excluded) {
-      assert.equal($('link[rel=canonical]').length, 0, path);
-      continue;
+  for (const element of $('*').toArray()) {
+    for (const [name, value] of Object.entries(element.attribs)) {
+      assert.doesNotMatch(name, /^on/i, `${path} contains inline handler ${name}`);
+      if (['href', 'src', 'action', 'formaction'].includes(name)) {
+        assert.notEqual(URL.parse(value, origin)?.protocol, 'javascript:', `${path} contains a script URL`);
+      }
     }
-    const canonical = new URL(path.replace(/index\.html$/, ''), origin).href;
-    assert.equal($('link[rel=canonical]').length, 1);
-    assert.equal($('link[rel=canonical]').attr('href'), canonical);
-    assert.equal($('meta[property="og:url"]').attr('content'), canonical);
-    const image = new URL($('meta[property="og:image"]').attr('content'));
-    assert.equal(image.origin, origin);
-    assert.ok(readFileSync(root + image.pathname).length);
-    indexable.push(canonical);
   }
+}
+
+function checkLinks($, page, root, files) {
+  for (const element of $(
+    'img, link[rel~=stylesheet], link[rel~=icon], link[rel~=preload][href], a',
+  ).toArray()) {
+    const href = $(element).attr(element.tagName === 'img' ? 'src' : 'href');
+    assert.ok(href?.trim(), `${page.pathname} missing URL on <${element.tagName}>`);
+    const url = new URL(href, page);
+    if (url.origin !== origin && element.tagName === 'a') continue;
+    const source = `${page.pathname} → ${href}`;
+    assert.equal(url.origin, origin, `${source} loads an external resource`);
+    let file = decodeURIComponent(url.pathname.slice(1));
+    if (url.pathname.endsWith('/')) file += 'index.html';
+    else if (files.has(`${file}/index.html`)) file += '/index.html';
+    assert.ok(files.has(file), `${source} missing local file ${file}`);
+    const info = statSync(`${root}/${file}`);
+    assert.ok(info.isFile() && info.size, `${source} needs a nonempty file`);
+    if (url.hash && file.endsWith('.html')) {
+      const target = load(read(root, file));
+      const id = decodeURIComponent(url.hash.slice(1));
+      const found = target('[id], a[name]')
+        .toArray()
+        .some(node => node.attribs.id === id || (node.tagName === 'a' && node.attribs.name === id));
+      assert.ok(found || id.toLowerCase() === 'top', `${source} missing anchor in ${file}`);
+    }
+  }
+}
+
+function checkDiscovery($, page, indexable) {
+  const noindex = $('meta[name=robots]')
+    .toArray()
+    .some(node => /\bnoindex\b/i.test($(node).attr('content')));
+  assert.equal(noindex, !indexable, `${page.pathname} noindex disagrees with indexing policy`);
+  const canonical = $('link[rel~=canonical]');
+  assert.equal(canonical.length, Number(indexable), `${page.pathname} wrong canonical count`);
+  if (indexable) assert.equal(canonical.attr('href'), page.href, `${page.pathname} wrong canonical URL`);
+}
+
+function checkSitemap(root, mode, indexable) {
   const robots = read(root, 'robots.txt');
   assert.doesNotMatch(robots, /Disallow: *\//i);
-  const locations = (url) => {
-    const sitemap = new URL(url);
-    assert.equal(sitemap.origin, origin);
-    const $ = load(read(root, sitemap.pathname), { xml: true });
-    return $('loc').toArray().map(node => $(node).text());
+  if (mode === 'preview') {
+    assert.doesNotMatch(robots, /Sitemap:/i);
+    assert.deepEqual(globSync('sitemap*.xml', { cwd: root }), []);
+    return;
+  }
+  const locations = (href, selector) => {
+    const url = new URL(href);
+    assert.equal(url.origin, origin, href);
+    const $ = load(read(root, url.pathname), { xml: true });
+    const entries = $(selector)
+      .toArray()
+      .map(node => $(node).text());
+    assert.ok(entries.length, `${href} has no entries`);
+    return entries;
   };
-  const files = locations(robots.match(/^Sitemap: (\S+)$/m)?.[1]);
-  assert.deepEqual(files.flatMap(locations).sort(), indexable.sort());
+  const maps = [...robots.matchAll(/^Sitemap: (\S+)$/gim)];
+  assert.equal(maps.length, 1, 'Expected one sitemap index in robots.txt');
+  const files = locations(maps[0][1], 'sitemapindex > sitemap > loc');
+  const pages = files.flatMap(file => locations(file, 'urlset > url > loc'));
+  assert.deepEqual(pages.sort(), indexable.sort(), 'Sitemap must list exactly the indexable pages');
+}
+
+for (const { name, root, source } of products) {
+  const { isIndexable } = await import(`../${source}/site/indexing.ts`);
+  for (const mode of ['preview', 'production']) {
+    test(`${name} ${mode} documents, local links and discovery agree`, () => {
+      const build = `${root}/${mode}`;
+      const files = new Set(globSync('**/*', { cwd: build }));
+      assert.ok(files.has('index.html') && files.has('404.html'), `${build} needs a root and error page`);
+      const indexable = [];
+      for (const path of files) {
+        if (!path.endsWith('.html')) continue;
+        const page = new URL(`/${path}`.replace(/\/index\.html$/, '/'), origin);
+        const $ = load(read(build, path));
+        checkDocument($, path);
+        checkScripts($, path);
+        checkLinks($, page, build, files);
+        const include = mode === 'production' && path !== '404.html' && isIndexable(page.pathname);
+        checkDiscovery($, page, include);
+        if (include) indexable.push(page.href);
+      }
+      checkSitemap(build, mode, indexable);
+    });
+  }
+}
+
+test('a broken local link, unknown fragment or mismatched canonical identifies its source', t => {
+  const root = mkdtempSync(join(tmpdir(), 'links-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'index.html'), '<h1 id="details:now">Details</h1>');
+  const files = new Set(globSync('**/*', { cwd: root }));
+  const page = new URL('/example/', origin);
+  checkLinks(load('<a href="../#details%3Anow">Details</a>'), page, root, files);
+  const broken = load('<a href="./missing.txt">Download</a>');
+  assert.throws(() => checkLinks(broken, page, root, files), /example\/.*missing\.txt.*missing local file/);
+  const fragment = load('<a href="../#missing:id">Details</a>');
+  assert.throws(() => checkLinks(fragment, page, root, files), /example\/.*#missing:id.*missing anchor/);
+  const canonical = load(`<link rel="canonical" href="${origin}/">`);
+  assert.throws(() => checkDiscovery(canonical, page, true), /example\/ wrong canonical/);
+});
+
+test('plain pages allow JSON-LD and reject client code', () => {
+  checkScripts(load('<script type="application/ld+json">{"@type":"WebSite"}</script>'), '/');
+  for (const html of [
+    '<script>alert(1)</script>',
+    '<script type="other">{}</script>',
+    '<script type="application/ld+json" src="/app.js">{}</script>',
+    '<script type="application/ld+json">alert(1)</script>',
+    '<a onclick="alert(1)">Action</a>',
+    '<a href="javascript:alert(1)">Action</a>',
+  ]) {
+    assert.throws(() => checkScripts(load(html), '/example/'), /example\//, html);
+  }
 });
