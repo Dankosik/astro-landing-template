@@ -13,5 +13,5 @@ export default defineConfig({
   compressHTML: true,
   build: { inlineStylesheets: 'never' },
   integrations: site ? [sitemap({ filter: url => isIndexable(new URL(url).pathname) })] : [],
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
 });

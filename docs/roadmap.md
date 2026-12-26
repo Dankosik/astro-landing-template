@@ -8,13 +8,14 @@ The reference site offers a downloadable print. It exercises static pages, a pro
 
 ## Next useful experiment
 
-Select one managed form receiver and define how a visitor can distinguish acceptance, rejection and an uncertain result. Test an isolated native submission first. Keep the existing form-free sites as controls for scripts, network traffic and delivery policy. After the form journey works, try a separate commercial brief in a fresh copy. Record repeated work before adding shared behavior.
+Try an unrelated commercial brief in a fresh copy using the [adoption guide](building-a-landing.md#add-one-managed-form). Record where the product has to repeat work or change shared code. Keep the existing form-free sites as controls for scripts, network traffic and delivery policy.
+
+The [managed form fixture](../tests/fixtures/forms/pages/contact.astro) now exercises a native POST, a page-local enhancement and host restrictions. [Browser checks](browser.md#managed-form-journey) use synthetic data and separate loopback receivers. Live Formcarry behavior, private account configuration and downstream delivery remain unverified. Review the [observed duplicate risk](commercial-interactions.md#formcarry-contract) before choosing a product that requires exactly one record.
 
 ## Planned capabilities
 
-1. **Managed forms.** Start with one documented receiver and a local test endpoint. Verify the native and enhanced journeys, isolation of preview, accessible errors, a lost response and the real content policy. Follow [commercial interactions](commercial-interactions.md).
-2. **Optional measurement and translations.** Introduce each through a concrete site. Prove that a site without it carries no corresponding client behavior. For translated pages, verify reciprocal links even when slugs differ. Keep product wording and consent decisions outside the platform.
-3. **Optional first-party receiver.** Add only for a product that needs private credentials, control over delivery or durable acceptance. Decide the failure and recovery contract before choosing runtime, persistence or retries. Keep static hosting viable independently.
+1. **Optional measurement and translations.** Introduce each through a concrete site. Prove that a site without it carries no corresponding client behavior. For translated pages, verify reciprocal links even when slugs differ. Keep product wording and consent decisions outside the platform.
+2. **Optional first-party receiver.** Add only for a product that needs private credentials, control over delivery or durable acceptance. Decide the failure and recovery contract before choosing runtime, persistence or retries. Keep static hosting viable independently.
 
 ## Deferred choices
 

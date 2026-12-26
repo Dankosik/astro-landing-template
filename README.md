@@ -29,13 +29,13 @@ pnpm test:container  # requires a running Docker engine
 pnpm build
 ```
 
-Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and two replacement products, and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
+Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and three replacement products, and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
 
 `pnpm build` writes only the current site to `dist/`. The default build is a non-indexable preview. The [delivery guide](docs/delivery.md) covers an explicit production build, host requirements and rollback.
 
 ## Scope today
 
-The working path is a static site with a direct call to action. Managed forms, analytics, consent storage, translated routes and a server runtime are future work. See the [roadmap](docs/roadmap.md) before assuming any of them exists.
+The sample is form-free. A separate [managed form example](docs/building-a-landing.md#add-one-managed-form) exercises native and enhanced submissions with a local receiver. Live provider behavior remains unverified. Analytics, consent storage, translated routes and a first-party receiver remain on the [roadmap](docs/roadmap.md).
 
 ## License
 

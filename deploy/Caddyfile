@@ -19,6 +19,20 @@
 	encode zstd gzip
 	import security
 
+	# Only the configured document may submit. A missing public host closes production.
+	@liveForm {
+		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html
+		expression `"{$FORM_ACTION:}" != "" && "{$PRODUCTION_HOST:}" != "" && {host} == "{$PRODUCTION_HOST:}"`
+	}
+	@previewForm {
+		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html
+		expression `"{$PREVIEW_FORM_ACTION:}" != "" && "{$PRODUCTION_HOST:}" == "" && "{$FORM_ACTION:}" == ""`
+	}
+	route {
+		header @liveForm Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action {$FORM_ACTION:}; connect-src {$FORM_ACTION:}"
+		header @previewForm Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action {$PREVIEW_FORM_ACTION:}; connect-src {$PREVIEW_FORM_ACTION:}"
+	}
+
 	@preview expression `"{$PRODUCTION_HOST:}" == "" || {host} != "{$PRODUCTION_HOST:}"`
 	header @preview X-Robots-Tag "noindex, nofollow"
 	@assets path /_astro/*

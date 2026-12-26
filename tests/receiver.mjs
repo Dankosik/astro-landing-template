@@ -49,7 +49,7 @@ export async function startReceiver({ origin, port = 0 }) {
       res.end(JSON.stringify(data));
     };
     const redirect = location => res.writeHead(303, { Location: location }).end();
-    res.setHeader('Access-Control-Allow-Origin', origin);
+    if (receiver.mode !== 'no-cors') res.setHeader('Access-Control-Allow-Origin', origin);
     // Following an unexpected redirect would yield a convincing but unrelated acknowledgement.
     if (req.method === 'GET' && req.url === '/other') return json(200, acknowledgement);
     if (req.method === 'GET' && req.url === '/thanks') return html('Submission accepted');
@@ -94,6 +94,7 @@ export async function startReceiver({ origin, port = 0 }) {
         receiver.accepted++;
         return res.destroy();
       case 'delayed':
+      case 'no-cors':
       case 'accepted':
         receiver.accepted++;
         return enhanced ? json(200, acknowledgement) : redirect('/thanks');

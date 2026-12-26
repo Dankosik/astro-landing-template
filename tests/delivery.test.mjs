@@ -8,7 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
-import { products } from './products.mjs';
+import { formEnv, products } from './products.mjs';
 
 const container = process.env.DELIVERY_CONTAINER === '1';
 const production = 'landing.example';
@@ -16,7 +16,7 @@ const local = '127.0.0.1';
 const csp =
   "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
-async function nativeServer(t, dir, host) {
+async function nativeServer(t, dir, host, env) {
   const port = 4491;
   const child = spawn('caddy', ['run', '--config', 'deploy/Caddyfile'], {
     env: {
@@ -25,6 +25,7 @@ async function nativeServer(t, dir, host) {
       SITE_ROOT: `${dir}/dist`,
       BIND: local,
       PRODUCTION_HOST: host,
+      ...env,
     },
   });
   let log = '';
@@ -41,7 +42,7 @@ async function nativeServer(t, dir, host) {
   return { port };
 }
 
-function dockerServer(t, dir, source, host) {
+function dockerServer(t, dir, source, host, env) {
   for (const file of ['deploy/Dockerfile', 'deploy/Caddyfile', '.dockerignore'])
     cpSync(file, `${dir}/${file}`);
   // Synthetic leaks must be absent even if accidentally copied into dist.
@@ -56,7 +57,11 @@ function dockerServer(t, dir, source, host) {
     if (id) docker('rm', '-f', id);
     docker('image', 'rm', tag);
   });
-  id = docker('run', '-d', '-p', `${local}::8080`, '-e', `PRODUCTION_HOST=${host}`, tag);
+  const settings = Object.entries({ PRODUCTION_HOST: host, ...env }).flatMap(([key, value]) => [
+    '-e',
+    `${key}=${value}`,
+  ]);
+  id = docker('run', '-d', '-p', `${local}::8080`, ...settings, tag);
   assert.equal(docker('exec', id, 'id', '-u'), '10001');
   docker('cp', `${id}:/srv/site`, `${dir}/served`);
   const files = root => readdirSync(root, { recursive: true }).sort();
@@ -75,8 +80,8 @@ async function request(port, host, path, etag) {
   return { status: res.statusCode, headers: res.headers, body: await buffer(res) };
 }
 
-for (const { name, root } of products) {
-  if (container && name !== 'site') continue;
+for (const { name, root, form } of products) {
+  if (container && name !== 'site' && !form) continue;
   for (const [mode, configured] of [
     ['preview', ''],
     ['preview', production],
@@ -87,9 +92,10 @@ for (const { name, root } of products) {
       const dir = mkdtempSync('.checks/delivery-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
       cpSync(source, `${dir}/dist`, { recursive: true });
+      const env = formEnv(form, mode);
       const server = container
-        ? dockerServer(t, dir, source, configured)
-        : await nativeServer(t, dir, configured);
+        ? dockerServer(t, dir, source, configured, env)
+        : await nativeServer(t, dir, configured, env);
       for (let attempt = 0; ; attempt++) {
         try {
           await request(server.port, local, '/');
@@ -118,7 +124,16 @@ for (const { name, root } of products) {
           const label = `${host}${path}`;
           assert.equal(actual, status, label);
           assert.equal(headers['cache-control'], cache, label);
-          assert.equal(headers['content-security-policy'], csp, label);
+          const enabled =
+            form &&
+            [form.path, `${form.path}index.html`].includes(path) &&
+            (mode === 'production' ? host === configured : !configured);
+          const policy = enabled
+            ? csp
+                .replace("script-src 'none'", "script-src 'self'")
+                .replace("form-action 'none'", `form-action ${form[mode]}; connect-src ${form[mode]}`)
+            : csp;
+          assert.equal(headers['content-security-policy'], policy, label);
           assert.equal(headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()', label);
           assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', label);
           assert.equal(headers['x-content-type-options'], 'nosniff', label);
@@ -126,6 +141,7 @@ for (const { name, root } of products) {
           assert.equal(headers['x-robots-tag'], protectedHost ? 'noindex, nofollow' : undefined, label);
           return { headers, body };
         };
+        if (form) await check(`${form.path}index.html`, 200, 'no-cache');
         for (const [path, file] of routes) {
           if (file === '404.html') continue;
           const cache = path.startsWith('/_astro/') ? 'public, max-age=31536000, immutable' : 'no-cache';
