@@ -13,6 +13,7 @@
     "check:source": "biome check --error-on-warnings --diagnostic-level=warn && prettier --check \"**/*.astro\" && oxlint && knip",
     "check:types": "astro check --minimumFailingSeverity warning",
     "check:quick": "pnpm check:source && pnpm check:types && node --test tests/boundaries.test.mjs tests/receiver.test.mjs tests/form-adapter.test.mjs tests/privacy.test.mjs",
+    "check:site": "pnpm build:fixtures site && node --test tests/site.test.mjs tests/product.test.mjs tests/product-sharing.test.mjs && pnpm test:browser --project=product",
     "check": "pnpm check:source && pnpm check:types && pnpm run build:fixtures && node --test tests/*.test.mjs",
     "build:fixtures": "node tests/build.ts",
     "test:browser": "playwright test",
