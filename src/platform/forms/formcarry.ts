@@ -26,5 +26,5 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
   return fields.length ? { status: 'rejected', reason: 'fields', fields } : { status: 'uncertain' };
 }
 
-export const submitForm: Submit = (action, fields, signal, attribution) =>
-  postForm(action, { ...attribution, ...fields }, signal, classify);
+export const formcarry: Submit = (action, fields, signal, extraFields) =>
+  postForm(action, { ...extraFields, ...fields }, signal, classify);

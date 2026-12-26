@@ -9,7 +9,7 @@ export type Submit = (
   action: string,
   fields: Record<string, string>,
   signal: AbortSignal,
-  attribution?: Record<string, string>,
+  extraFields?: Record<string, string>,
 ) => Promise<Outcome>;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

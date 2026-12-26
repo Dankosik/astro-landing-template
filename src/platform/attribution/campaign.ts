@@ -1,5 +1,5 @@
 import { currentConsent, observeConsent } from '../consent/decisions.ts';
-import { readFromTab, removeFromTab, saveInTab } from '../consent/session.ts';
+import { clearTabCampaign, readTabCampaign, saveTabCampaign } from './tab.ts';
 
 type Policy = Record<string, readonly string[]>;
 type Fields = Record<string, string>;
@@ -63,7 +63,7 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields: polic
   function clear() {
     window.clearTimeout(timer);
     local = undefined;
-    if (mode === 'tab') removeFromTab('campaign');
+    if (mode === 'tab') clearTabCampaign();
   }
 
   function scheduleClear(remaining: number) {
@@ -72,7 +72,7 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields: polic
   }
 
   function read(): Fields | undefined {
-    const touch = mode === 'page' ? local : readFromTab('campaign');
+    const touch = mode === 'page' ? local : readTabCampaign();
     if (touch === undefined) return;
     const active = activeTouch(touch, policy, Date.now(), lifetimeMs);
     if (!active) {
@@ -84,6 +84,7 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields: polic
   }
 
   window.addEventListener('pagehide', () => {
+    // Keep the tab's first touch across navigation. A restored page must never recapture its old URL.
     window.clearTimeout(timer);
     local = undefined;
     canCapture = false;
@@ -100,7 +101,7 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields: polic
     if (!approved) return;
     const touch = { fields: approved, expires: Date.now() + lifetimeMs };
     if (mode === 'page') local = touch;
-    else if (!saveInTab('campaign', touch)) return;
+    else if (!saveTabCampaign(touch)) return;
     scheduleClear(lifetimeMs);
   });
 

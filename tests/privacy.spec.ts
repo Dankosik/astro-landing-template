@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs';
 import { test as base, expect, type Page } from '@playwright/test';
 import { startCollector } from './collector.ts';
 import { startReceiver } from './receiver.ts';
@@ -184,9 +185,15 @@ test('withdrawal clears the campaign even when the attribution module fails to l
   await page.locator('#marketing').check();
   expect(await campaign(page)).toHaveProperty('fields', spring);
 
+  // Block the code that reads the campaign query, even if the bundler moves it into a shared chunk.
+  const { root } = productServer('campaign', 'production');
+  const capture = globSync('_astro/*.js', { cwd: root }).find(file =>
+    readFileSync(`${root}/${file}`, 'utf8').includes('location.search'),
+  );
+  expect(capture).toBeDefined();
   let blocked = false;
   await page.route(
-    /\/permissions\..*\.js$/,
+    `**/${capture}`,
     route => {
       blocked = true;
       return route.abort();

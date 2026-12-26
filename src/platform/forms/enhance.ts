@@ -35,7 +35,7 @@ export function enhanceForm(
   const fields = Object.entries(messages.fields).map(([name, message]) => {
     const input = form.elements.namedItem(name);
     if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) {
-      throw new Error(`Missing text field: ${name}`);
+      throw new Error(`Expected one input or textarea for field "${name}"`);
     }
     // namedItem also matches an id, but native submission uses only the name.
     if (input.name !== name) throw new Error(`Expected field name "${name}", found "${input.name}"`);
@@ -47,6 +47,10 @@ export function enhanceForm(
       input.removeAttribute('aria-invalid');
       error.textContent = '';
     };
+    return { name, input, error, message, clearError };
+  });
+
+  for (const { input, clearError } of fields) {
     input.addEventListener('input', () => {
       const correcting = input.hasAttribute('aria-invalid');
       clearError();
@@ -55,8 +59,7 @@ export function enhanceForm(
         status.textContent = '';
       }
     });
-    return { name, input, error, message, clearError };
-  });
+  }
 
   const send = async () => {
     const action = form.action;

@@ -194,6 +194,27 @@ test('a stale field name reports the mismatch and preserves the native POST', as
   ]);
 });
 
+test('duplicate names leave earlier fields under native control', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState !== 'interactive') return;
+      const duplicate = document.createElement('input');
+      duplicate.name = 'message';
+      document.querySelector('form')?.append(duplicate);
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(production + fixtureForm.path);
+  const feedback = page.locator('#email-error');
+  await feedback.evaluate(element => {
+    element.textContent = 'Product feedback';
+  });
+  await page.locator('#email').fill(email);
+  expect(await feedback.textContent()).toBe('Product feedback');
+  expect(errors).toEqual(['Expected one input or textarea for field "message"']);
+});
+
 for (const [id, diagnostic] of [
   ['', 'Missing id for field "message"'],
   ['brief', 'Missing error element #brief-error for field "message"'],

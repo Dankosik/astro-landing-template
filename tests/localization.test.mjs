@@ -98,7 +98,7 @@ test('required counterparts fail explicitly, excluded translations stay out of p
   };
   assert.throws(() => translations(config), /Missing path for de: summary/);
   config.paths.summary.de = '/de';
-  assert.throws(() => translations(config), /Invalid path for de: summary \(\/de\)/);
+  assert.throws(() => translations(config), /Invalid path for de: summary \(\/de\).*ending with "\/"/);
   config.paths.summary.de = '/';
   assert.throws(() => translations(config), /Duplicate path for de: summary \(\/\)/);
   config.paths.summary.de = '/de/';

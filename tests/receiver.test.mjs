@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createConnection } from 'node:net';
 import { test } from 'node:test';
-import { submitForm } from '../src/platform/forms/formcarry.ts';
+import { formcarry } from '../src/platform/forms/formcarry.ts';
 import { startReceiver } from './receiver.ts';
 
 const origin = 'http://127.0.0.1:4391';
@@ -29,7 +29,7 @@ test('an interrupted body is never counted and the receiver can serve the next r
   } finally {
     socket.destroy();
   }
-  assert.deepEqual(await submitForm(receiver.action, fields, AbortSignal.timeout(5000)), {
+  assert.deepEqual(await formcarry(receiver.action, fields, AbortSignal.timeout(5000)), {
     status: 'accepted',
   });
   assert.equal(receiver.observed, 1);
@@ -84,7 +84,7 @@ for (const [mode, expected, accepted] of [
 ]) {
   test(`enhanced POST handles ${mode} without a second attempt`, async t => {
     const receiver = await setup(t, mode);
-    assert.deepEqual(await submitForm(receiver.action, fields, AbortSignal.timeout(5000)), expected);
+    assert.deepEqual(await formcarry(receiver.action, fields, AbortSignal.timeout(5000)), expected);
     assert.equal(receiver.observed, 1);
     assert.equal(receiver.requests[0].enhanced, true);
     assert.equal(receiver.requests[0].body, body);

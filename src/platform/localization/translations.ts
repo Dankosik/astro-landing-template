@@ -42,7 +42,9 @@ export function translations<L extends string, Message extends string, Page exte
       if (!path) throw new Error(`Missing path for ${locale}: ${page}`);
       const url = URL.parse(path, 'https://example.org');
       if (url?.pathname !== path || !path.endsWith('/') || path.startsWith('//')) {
-        throw new Error(`Invalid path for ${locale}: ${page} (${path})`);
+        throw new Error(
+          `Invalid path for ${locale}: ${page} (${path}). Use a canonical root-relative path ending with "/".`,
+        );
       }
       if (seen.has(path)) {
         throw new Error(`Duplicate path for ${locale}: ${page} (${path})`);
