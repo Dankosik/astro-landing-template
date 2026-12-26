@@ -10,6 +10,14 @@ The automated target is the Chromium bundled with the locked Playwright version.
 * Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
 * Keep the actual action in the product tests. With JavaScript disabled, the [text example](../tests/text.spec.ts) follows both booking links by keyboard and also tests pointer activation on a narrow screen. Playwright fulfills the reserved destination locally. This proves navigation only.
 
+### Declare exceptional behavior
+
+Ordinary pages need no test entry. For a native POST, add `form: { ...contact, enhanced: false }` to the `site` entry in [tests/products.ts](../tests/products.ts). Use the [local actions](building-a-landing.md#add-one-managed-form) and omit the enhancement script. For a managed form with the local module, use `form: contact`. Override `path` for another directory and use `additionalPaths` for translations that post to the same destination. A [dialog](dialog.md#declare-the-pages) needs only its own list of routes.
+
+The [artifact checks](../tests/contracts.test.mjs) compare each page's submission target and module roles with the declaration. They follow static and lazy imports and reject unreferenced JavaScript. The [module checks](../tests/modules.ts) recognize the built-in behaviors by their browser APIs, selectors and imports. Review them when changing the controls or bundler. Chromium checks the actual form and loaded module responses before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Test actual submission, focus, consent and withdrawal in the corresponding product journey.
+
+Keep product-specific assertions in a dedicated `tests/*.test.mjs` file. Import `products` and `modes` from `./products.ts`, select the relevant product, then compare its source under `product.source` with each build under `${product.root}/${mode}`. The [shared document checks](../tests/contracts.test.mjs) continue to run independently.
+
 ## Review the visitor journey
 
 Keep the shared checks above. Use the local build, synthetic data and intercepted destinations or loopback receivers for this product review.

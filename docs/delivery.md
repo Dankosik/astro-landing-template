@@ -41,7 +41,7 @@ The [form example](building-a-landing.md#add-one-managed-form) needs HTTP Conten
 | Preview | Set only `PREVIEW_FORM_ACTION` to an isolated endpoint matching the preview HTML | Only the isolated endpoint |
 | Missing or incorrect production host with a production action | No matching production policy | None |
 
-On the enabled document, `form-action` permits the native POST, `connect-src` permits the same URL for fetch and `script-src 'self'` allows the local module. Leave redirects and provider challenges off unless tested. Keep the restrictive policy everywhere else. Pass the same environment to the container when using Docker.
+On the enabled document, `form-action` permits the native POST, `connect-src` permits the same URL for fetch and `script-src 'self'` allows local scripts. Caddy grants all three even when the form has no enhancement. The [page checks](browser.md#declare-exceptional-behavior) still require zero script loads for a native form on an otherwise static page. Leave redirects and provider challenges off unless tested. Keep the restrictive policy everywhere else. Pass the same environment to the container when using Docker.
 
 Keep the two environments separate. Never set the preview variable to a live endpoint or reuse the production hostname on a preview server. Preserve the actual Host through the edge and separate caches by host. A copied production page on a different host under this profile cannot post to the protected endpoint, even without JavaScript. An arbitrary file host that drops the policy, a proxy that rewrites Host or a client ignoring CSP falls outside this guarantee. Neither CORS nor noindex prevents a native POST. The public endpoint itself still needs provider-side abuse controls.
 
@@ -80,7 +80,7 @@ node --test tests/delivery.test.mjs
 pnpm test:container
 ```
 
-The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages preview and production copies of the site, form fixture and dialog fixture, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
+The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages preview and production copies of the site and fixtures with declared forms, dialogs or consent controls, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
 
 To update Caddy, review the [official image](https://hub.docker.com/_/caddy) and release notes. Set `version` to the chosen release and run `docker buildx imagetools inspect "caddy:${version}-alpine"`. Update the version in [the tool pins](../.tool-versions) and the tag and top-level multi-platform digest in [the Dockerfile](../deploy/Dockerfile) together. Rerun both checks with the new versions.
 
