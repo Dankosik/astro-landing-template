@@ -6,16 +6,17 @@ import './theme.css';
 interface Props {
   title: string;
   description: string;
+  error?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, error } = Astro.props;
 ---
 
 <Document
   language="en-GB"
   title={`${title} · Offset Studio`}
   description={description}
-  indexable={isIndexable(Astro.url.pathname)}
+  indexable={!error && isIndexable(Astro.url.pathname)}
   skipLabel="Skip to work"
 >
   <link slot="head" rel="icon" href="/overprint.svg" type="image/svg+xml" />
