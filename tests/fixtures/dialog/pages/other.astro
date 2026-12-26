@@ -1,0 +1,37 @@
+---
+import Layout from '../site/Layout.astro';
+import { price } from '../site/notes';
+import Panel from '../site/Panel.astro';
+---
+
+<Layout title="Plot Club · Garden service" description="Book a garden plan through the neighbourhood club.">
+  <article class="club">
+    <p class="font-bold uppercase">Plot Club</p>
+    <h1>Planning service</h1>
+    <p>Club members can book a session with Fern Yard.</p>
+    <a href="/notes/#price" data-dialog="price">
+      View fees
+    </a>
+    <Panel note={price} close="Back to club" />
+  </article>
+</Layout>
+
+<style is:global>
+  .club {
+    font-family: system-ui, sans-serif;
+  }
+
+  .club dialog {
+    background: #17213d;
+    color: white;
+    margin-block-end: 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .club dialog button {
+    color: #17213d;
+    background: #b6edff;
+    border-radius: 2em;
+    outline-color: #b6edff;
+  }
+</style>

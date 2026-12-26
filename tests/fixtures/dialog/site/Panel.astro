@@ -1,0 +1,24 @@
+---
+import NoteContent from './Note.astro';
+import type { Note } from './notes';
+import './panel.css';
+
+interface Props {
+  note: Note;
+  close: string;
+}
+
+const { note, close } = Astro.props;
+---
+
+<dialog id={note.id} aria-labelledby={note.id + '-title'}>
+  <button type="button" data-close>
+    {close}
+  </button>
+  <NoteContent note={note} />
+</dialog>
+<script>
+  import { enhanceDialogs } from '../platform/dialog/enhance';
+
+  enhanceDialogs();
+</script>

@@ -1,0 +1,15 @@
+---
+import Layout from '../site/Layout.astro';
+import Note from '../site/Note.astro';
+import { price, visit } from '../site/notes';
+---
+
+<Layout title="Planning notes · Fern Yard" description="What to expect and how much to budget.">
+  <h1>Planning notes</h1>
+  {[visit, price].map((note) => (
+    <section id={note.id} tabindex="-1">
+      <Note note={note} />
+    </section>
+  ))}
+  <a href="/">Garden plans</a>
+</Layout>
