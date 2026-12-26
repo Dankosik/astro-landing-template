@@ -41,6 +41,15 @@ The base HTTP policy permits local images, type and external stylesheets on the 
 
 To remove the integration, replace the form and its script with the new action, drop the site's `form` entry, unset the form settings and rebuild. Verify that the site emits no executable assets, remote hints or receiver traffic and that Caddy blocks forms again. The test fixture can remain without adding anything to the distribution.
 
+### Choose other capabilities
+
+* For a multilingual brief, map [equivalent pages](localization.md) once and keep optional articles as ordinary Astro routes. Localize feedback and recovery advice as well as sales copy.
+* For short notes, start with a link to the answer. Add the [native dialog](dialog.md) only where staying on the current page matters. A disclosure can use ordinary `details`.
+* For [measurement or campaign fields](privacy.md), decide the purpose, recipient, identifiers, permission and retention first. The same choices work without an analytics adapter. Keep public settings separate from credentials.
+* To recover a saved enquiry after a lost response, use the [first-party service](receiver.md) with its own storage and operator. Keep one recipient for each intent. Never fail over from an uncertain managed POST.
+
+The [combined example](browser.md#optional-capabilities) composes these in product files. Copy only the pieces you need. Update the product's expected routes, scripts, destinations and HTTP permissions in the verification suite together with the site. Keep the simple replacement builds as controls.
+
 ## 4. Verify the visitor journey
 
 Run the [local checks](development/contributing.md). Inspect the built site on a phone-sized viewport and a desktop. Follow the main action to its observable outcome, exercise a missing URL and inspect [what the browser downloads](browser.md). For external actions, verify the destination without creating a real side effect.

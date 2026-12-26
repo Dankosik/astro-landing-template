@@ -1,6 +1,6 @@
 # Browser checks
 
-Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
+Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399 and 4430–4441. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
 
 The automated target is the Chromium bundled with the locked Playwright version. The examples require native links, keyboard access and a download. Their automated checks use Chromium's layout shift and largest contentful paint observations. No product brief establishes a wider browser matrix. Choose additional engines and devices from the adopting site's audience. Physical iOS, Android, Firefox, Safari, assistive technology and real browser zoom remain unverified.
 
@@ -9,6 +9,22 @@ The automated target is the Chromium bundled with the locked Playwright version.
 * [Shared checks](../tests/site.spec.ts) discover HTML from each build. They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
 * Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
 * Keep the actual action in the product tests. The [text example](../tests/text.spec.ts) follows its link by keyboard with JavaScript disabled. Playwright fulfills the reserved destination locally. This proves navigation only.
+
+## Optional capabilities
+
+The [builder](../tests/build.ts) makes isolated copies under `.checks/`. The original site, text and media builds have no executable scripts. The original managed form sends only `email` and `message`. The table lists the additional products and the focused suites to run after `pnpm check`.
+
+| Profile | What to compare | Browser suite |
+| --- | --- | --- |
+| `dialog` | Two presentations, ordinary detail links and a script-free FAQ | [Dialog](../tests/dialog.spec.ts) |
+| `consultancy` | English and German pages with a managed form and no tracking or dialog | [Localization](../tests/localization.spec.ts) |
+| `campaign`, `local` | Marketing grant, first touch or page-only fields, no analytics adapter | [Privacy](../tests/privacy.spec.ts) |
+| `analytics` | Clicks and fresh acceptances, no campaign code | [Privacy](../tests/privacy.spec.ts) |
+| `integrated` | Both permissions, dialog, translated URLs and durable production acceptance | [Combined journey](../tests/integrated.spec.ts) and [shared checks](../tests/site.spec.ts) |
+
+The last four profiles overlay [product consent and submission code](../tests/fixtures/options/) on the [consultancy](../tests/fixtures/consultancy/). The integrated profile also supplies a [localized dialog](../tests/fixtures/integrated/Details.astro). Its preview posts to a managed sandbox. Production posts through Caddy to a disposable SQLite process. Ports 4420–4429 are reserved for managed stand-ins, 4470–4471 for the collectors and 4480 for the service. Run the suites together in one Playwright invocation so each owns its listeners.
+
+The [artifact checks](../tests/contracts.test.mjs) inspect every profile for unexpected executable code, external resources, broken links and discovery mismatches. The combined journey checks the saved fields directly in SQLite, interrupts a reply after commit, repeats a counted key and compares the events received by a separate HTTP server. The remaining [persistence tests](../tests/first-party.test.mjs) run without a browser.
 
 ## Managed form journey
 

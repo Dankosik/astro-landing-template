@@ -31,13 +31,13 @@ pnpm test:container  # requires a running Docker engine
 pnpm build
 ```
 
-Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and three replacement products, and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
+Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and [isolated examples](docs/browser.md#optional-capabilities), and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
 
 `pnpm build` writes only the current site to `dist/`. The default build is a non-indexable preview. The [delivery guide](docs/delivery.md) covers an explicit production build, host requirements and rollback.
 
 ## Scope today
 
-The sample is form-free. A separate [managed form example](docs/building-a-landing.md#add-one-managed-form) exercises native and enhanced submissions with a local receiver. Live provider behavior remains unverified. Analytics, consent storage, translated routes and a first-party receiver remain on the [roadmap](docs/roadmap.md).
+The sample is form-free and ships no executable JavaScript. Choose [translated pages](docs/localization.md), [native dialogs](docs/dialog.md), [consent, events and campaign fields](docs/privacy.md), a [managed form](docs/building-a-landing.md#add-one-managed-form) or a [first-party receiver](docs/receiver.md) as needed. The examples use synthetic data and loopback destinations. Live provider behavior remains unverified.
 
 ## License
 

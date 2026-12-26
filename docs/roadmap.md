@@ -16,17 +16,19 @@ In Chromium, the FAQ worked by keyboard with scripts disabled. The home and priv
 
 The adopter reserved separate receiver ports. Following the old shortcut of sharing the fixture endpoints passed the build checks but caused two browser workers to compete for the same listener. Follow the [form adoption guide](building-a-landing.md#add-one-managed-form) to keep product and fixture submissions isolated.
 
-## Wave 4 decisions
+## Wave 4 capabilities
 
-All five options are deferred. Reopen an option when its owner can supply the missing evidence and contract.
+The trial stayed English-only, used native disclosures and had no campaign, analytics or durable storage requirement. Those choices still describe that site. All five capabilities are now implemented and verified locally in [separate examples](browser.md#optional-capabilities). Each remains opt-in. The original print site stays static.
 
-| Candidate | Evidence from the trial | Who decides and what would justify enabling it |
+| Capability | Local evidence | Product decisions |
 | --- | --- | --- |
-| W4-01 · Measurement and consent | The enquiry needed a visible outcome. No reporting purpose or provider was selected. | Product and privacy owners must name the audience, purpose, provider, event fields and consent lifecycle. Count a confirmed acceptance separately from a click or delivery. |
-| W4-02 · Attribution | No campaign or recipient needed source data. The form sent only the approved enquiry fields. | Marketing and privacy owners must identify the campaign decision, recipient, permitted fields and lifetime. Agree on permission, expiry and withdrawal before carrying data across pages. |
-| W4-03 · Translated pages | One English journey covered the brief. | The content owner must supply real translations, required page pairs, slugs and a fallback policy. Verify reciprocal discovery and native navigation before publishing. |
-| W4-04 · Native interactions | Native `details` and `summary` handled the FAQ with keyboard and pointer input. | The product UI owner should supply a reproducible browser, device or accessibility failure and the expected focus and fallback behavior before adding shared code. |
-| W4-05 · First-party receiver | The demo used an operator check after an unclear reply. The brief required no private credentials or recoverable record. [Duplicate submissions remain possible](commercial-interactions.md#formcarry-contract). | Product and operations owners must identify a guarantee the managed path cannot meet and agree on acceptance, persistence, duplicate handling, retention and recovery after a lost reply. |
+| W4-01 · [Measurement and consent](privacy.md#count-two-events) | The loopback collector saw distinct Plausible click and new acceptance events. Denial and withdrawal stopped tracking. The managed control has no consent storage or collector. | Purpose, legal review, notice, event identifiers, domain and account |
+| W4-02 · [Attribution](privacy.md#attach-a-campaign) | The managed receiver saw the first approved campaign without an analytics adapter. Expiry and withdrawal cleared it. The original form still sent just email and message. | Recipient, approved values, lifetime and permission |
+| W4-03 · [Translated pages](localization.md) | English and German links, reciprocal metadata, translated feedback and a failed build for missing copy. Single-language pages need no catalog. | Content, URL stability, languages and indexing |
+| W4-04 · [Dialogs](dialog.md) | Two presentations retained keyboard focus, dismissal and real link fallbacks. The FAQ needed no script. | Content, layout, styling and supported devices |
+| W4-05 · [First-party receiver](receiver.md) | SQLite survived restart and keyed retries converged. The [managed alternative](commercial-interactions.md#formcarry-contract) runs without this service. | Storage, access, retention, recovery, abuse protection and follow-up |
+
+In the [combined check](../tests/integrated.spec.ts) a visitor grants marketing permission on the English campaign page and analytics on the German enquiry page. Only the receiver gets the three approved campaign fields. One new acknowledgement produces one conversion. Rejection, a lost reply after commit and replay produce none. Native submissions remain durable but can duplicate on resubmission. Live services, deployment and real traffic require separate authorization and verification.
 
 ## Deferred choices
 
