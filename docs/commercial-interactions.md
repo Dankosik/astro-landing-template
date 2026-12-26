@@ -30,6 +30,8 @@ The adapter checks the HTTP status, JSON media type and matching numeric `code`.
 | HTTP 429 with the provider's [rate limit response](https://formcarry.com/blog/spam-form-submissions/) | Rejected with no field errors. Ask the visitor to wait 15 seconds. The [documented limits](https://formcarry.com/docs/quickstart) are one submission per form per IP address every 15 seconds and 50 MB per request. |
 | Anything else, including HTML, malformed JSON, server errors, redirects and lost replies | Uncertain. Preserve the input. Offer a way to check with the product before risking a duplicate. |
 
+Both [adapters](../src/platform/forms/transport.ts) return `status: 'rejected'` with a `reason` on confirmed refusal. Only `reason: 'fields'` carries field names. Use `'rate-limited'` for a confirmed rate limit and `'generic'` for a refusal without a field correction or wait instruction. Keep the receiver's wire format independent of these UI decisions.
+
 Use one abort signal for the request and response body. The documented submission interface gives no idempotency guarantee. Never retry automatically. A rate limit cannot resolve an earlier uncertain submission.
 
 Run `node --test tests/receiver.test.mjs` to exercise HTTP with synthetic data. The receiver counts POSTs and accepted records independently. In both lost-reply tests the server receives one POST. Only one test records an acceptance. The fixture uses 303 redirects to `/thanks` and `/error`. The cited provider documents leave the exact native validation navigation unspecified.

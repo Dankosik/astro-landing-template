@@ -1,6 +1,8 @@
 export type Outcome =
   | { status: 'accepted'; reference?: string; replayed?: boolean }
-  | { status: 'rejected'; fields: string[]; generic?: boolean }
+  | { status: 'rejected'; reason: 'fields'; fields: string[] }
+  | { status: 'rejected'; reason: 'generic' }
+  | { status: 'rejected'; reason: 'rate-limited' }
   | { status: 'uncertain' };
 
 export type Submit = (

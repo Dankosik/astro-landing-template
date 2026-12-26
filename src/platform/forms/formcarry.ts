@@ -10,7 +10,7 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
 
   // A rate limit refuses the submission without identifying any invalid fields.
   if (status === 429 && (reply.status === undefined || reply.status === 'error')) {
-    return { status: 'rejected', fields: [] };
+    return { status: 'rejected', reason: 'rate-limited' };
   }
   if (status !== 422 || reply.status !== 'error' || !isRecord(reply.errors)) {
     return { status: 'uncertain' };
@@ -23,7 +23,7 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
     }
     fields.push(field);
   }
-  return fields.length ? { status: 'rejected', fields } : { status: 'uncertain' };
+  return fields.length ? { status: 'rejected', reason: 'fields', fields } : { status: 'uncertain' };
 }
 
 export const submitForm: Submit = (action, fields, signal, attribution) =>

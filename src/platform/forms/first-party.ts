@@ -17,7 +17,7 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
   }
   if (reply.status === 'rejected' && Array.isArray(fields) && Object.keys(reply).length === 2) {
     if (!fields.length && [409, 413, 422].includes(status)) {
-      return { status: 'rejected', fields: [], generic: true };
+      return { status: 'rejected', reason: 'generic' };
     }
     if (
       status === 422 &&
@@ -26,7 +26,7 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
         (field: unknown): field is string => typeof field === 'string' && Object.hasOwn(sent, field),
       )
     ) {
-      return { status: 'rejected', fields };
+      return { status: 'rejected', reason: 'fields', fields };
     }
   }
   return { status: 'uncertain' };

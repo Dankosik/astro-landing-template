@@ -13,15 +13,25 @@ const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
 test('only an explicit production build can advertise an origin', () => {
   assert.equal(productionOrigin(undefined, origin), undefined);
   assert.equal(productionOrigin('preview', origin), undefined);
-  assert.throws(() => productionOrigin('prod', origin), /SITE_ENV/);
+  assert.equal(productionOrigin('production', origin + '/'), origin);
+  assert.throws(() => productionOrigin('prod', origin), /Unknown SITE_ENV: "prod"/);
+  assert.throws(() => productionOrigin('production'), /Production requires SITE_ORIGIN/);
   for (const invalid of [
-    undefined,
+    'site.example',
     'http://site.example',
     `${origin}/subpath`,
     `${origin}?a=1`,
+    `${origin}#fragment`,
     'https://user@site.example',
   ]) {
-    assert.throws(() => productionOrigin('production', invalid), /SITE_ORIGIN/);
+    assert.throws(
+      () => productionOrigin('production', invalid),
+      error => {
+        assert.match(error.message, /SITE_ORIGIN must be an HTTPS origin/);
+        assert.ok(!error.message.includes(invalid));
+        return true;
+      },
+    );
   }
 });
 

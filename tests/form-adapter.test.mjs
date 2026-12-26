@@ -94,9 +94,9 @@ test('conflicts and field rejections are distinct from ambiguous replies', async
   for (const status of [409, 413, 422]) {
     receiver.status = status;
     receiver.reply = { status: 'rejected', fields: [] };
-    assert.deepEqual(await send(), { ...receiver.reply, generic: true });
+    assert.deepEqual(await send(), { status: 'rejected', reason: 'generic' });
   }
   receiver.status = 422;
   receiver.reply = { status: 'rejected', fields: ['message'] };
-  assert.deepEqual(await send(), receiver.reply);
+  assert.deepEqual(await send(), { status: 'rejected', reason: 'fields', fields: ['message'] });
 });

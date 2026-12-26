@@ -71,8 +71,8 @@ for (const [mode, destination, accepted] of [
 
 for (const [mode, expected, accepted] of [
   ['accepted', { status: 'accepted' }, 1],
-  ['rejected', { status: 'rejected', fields: ['email'] }, 0],
-  ['limited', { status: 'rejected', fields: [] }, 0],
+  ['rejected', { status: 'rejected', reason: 'fields', fields: ['email'] }, 0],
+  ['limited', { status: 'rejected', reason: 'rate-limited' }, 0],
   ['html', { status: 'uncertain' }, 0],
   ['malformed', { status: 'uncertain' }, 0],
   ['incomplete', { status: 'uncertain' }, 0],

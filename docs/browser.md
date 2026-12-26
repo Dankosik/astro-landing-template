@@ -66,25 +66,36 @@ import { servers } from './servers';
 for (const { name, mode, origin, form } of servers) {
   if (name !== 'site') continue;
   if (!form) throw new Error('Declare the site form in tests/products.ts');
-  test(`${mode} accepts one enquiry`, async ({ page }) => {
-    const action = mode === 'preview' ? form.preview : form.production;
-    const receiver = await startReceiver({ origin, port: Number(new URL(action).port) });
-    try {
-      await page.goto(origin + form.path);
-      await page.locator('#email').fill('reader@example.invalid');
-      await page.locator('#message').fill('Synthetic enquiry');
-      await page.getByRole('button', { name: 'Send request' }).press('Enter');
-      await expect(page.getByRole('status')).toContainText('accepted your request');
-      expect(receiver.observed).toBe(1);
-      expect(receiver.accepted).toBe(1);
-    } finally {
-      await receiver.close();
-    }
-  });
+  const action = mode === 'preview' ? form.preview : form.production;
+  const email = 'reader@example.invalid';
+  const message = 'Synthetic enquiry';
+  for (const enhanced of [false, true]) {
+    test.describe(`${mode} ${enhanced ? 'enhanced' : 'native'}`, () => {
+      test.use({ javaScriptEnabled: enhanced });
+      test('accepts the same named fields once', async ({ page }) => {
+        const receiver = await startReceiver({ origin, port: Number(new URL(action).port) });
+        try {
+          await page.goto(origin + form.path);
+          await page.locator('#email').fill(email);
+          await page.locator('#message').fill(message);
+          await page.getByRole('button', { name: 'Send request' }).press('Enter');
+          if (enhanced) await expect(page.getByRole('status')).toContainText('accepted your request');
+          else await expect(page.getByRole('heading')).toHaveText('Submission accepted');
+          expect(receiver.observed).toBe(1);
+          expect(receiver.accepted).toBe(1);
+          const [request] = receiver.requests;
+          expect(request?.enhanced).toBe(enhanced);
+          expect([...new URLSearchParams(request?.body)]).toEqual([['email', email], ['message', message]]);
+        } finally {
+          await receiver.close();
+        }
+      });
+    });
+  }
 }
 ```
 
-Also exercise native navigation with scripts disabled or blocked, correction after rejection and recovery after an uncertain reply. Stop manual receivers before running `pnpm check`, then run `pnpm test:browser tests/forms.spec.ts tests/product.spec.ts --workers=2`.
+Also exercise navigation with scripts blocked, correction after rejection and recovery after an uncertain reply. Stop manual receivers before running `pnpm check`, then run `pnpm test:browser tests/forms.spec.ts tests/product.spec.ts --workers=2`.
 
 ## Cold-load comparison
 
