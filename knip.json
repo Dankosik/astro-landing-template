@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["tests/fixtures/*/pages/**/*.{astro,js,ts}"],
-  "paths": { "../platform/assembly/Document.astro": ["./src/platform/assembly/Document.astro"] },
+  "paths": { "../platform/*": ["./src/platform/*"] },
   "ignoreBinaries": ["caddy"]
 }

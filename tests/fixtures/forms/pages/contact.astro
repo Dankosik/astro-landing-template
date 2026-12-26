@@ -1,0 +1,63 @@
+---
+import Layout from '../site/Layout.astro';
+
+const action = Astro.site ? 'http://127.0.0.1:4411/s/test' : 'http://127.0.0.1:4410/s/test';
+---
+
+<Layout title="Request a quote" description="Describe the damage to your book for a repair estimate.">
+  <h1>Request a quote</h1>
+  <p>This demo sends both required fields to a local test receiver. Use a fictional email and book.</p>
+  <form id="contact" action={action} method="post" class="mt-6 space-y-5">
+    <div>
+      <label for="email">Email</label>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        autocomplete="email"
+        required
+        aria-describedby="email-error"
+      />
+      <p class="text-rose-900" id="email-error"></p>
+    </div>
+    <div>
+      <label for="message">Message</label>
+      <p id="hint">Tell us the book’s size and what needs repair.</p>
+      <textarea
+        id="message"
+        name="message"
+        rows="4"
+        required
+        aria-describedby="hint message-error"
+      ></textarea>
+      <p class="text-rose-900" id="message-error"></p>
+    </div>
+    <p id="recovery">
+      If the receiver rejects your request, go back and correct it. If the reply is missing or unclear, check
+      with the demo operator before sending again.
+    </p>
+    <button class="action" type="submit" aria-describedby="recovery">
+      Send request
+    </button>
+    <p role="status" class="font-medium"></p>
+  </form>
+  <script>
+    import { enhanceForm } from '../platform/forms/enhance';
+
+    const form = document.querySelector<HTMLFormElement>('#contact');
+    if (form) {
+      enhanceForm(form, {
+        fields: {
+          email: 'Check the email address or use a different one.',
+          message: 'Please revise your description of the damage.',
+        },
+        pending: 'Sending your request…',
+        accepted: 'The test receiver accepted your request.',
+        rejected: 'The receiver rejected your request. Correct the marked fields and send again.',
+        rateLimited: 'The receiver rejected your request. Wait at least 15 seconds before sending again.',
+        uncertain:
+          'We can’t confirm acceptance. Check with the demo operator before sending again to avoid duplicates.',
+      });
+    }
+  </script>
+</Layout>

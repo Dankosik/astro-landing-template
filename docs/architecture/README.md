@@ -49,4 +49,4 @@ Track images, fonts, HTML and CSS alongside scripts. Measure before setting budg
 
 ### Extend only at a real boundary
 
-A server can become useful when an operation needs secrets or durable acceptance. Keep the public pages prerendered. The receiver owns the outcome and retry semantics. A static copy remains useful if that receiver is absent. See [commercial interactions](../commercial-interactions.md) for the proposed contract.
+A server can become useful when an operation needs secrets or durable acceptance. Keep the public pages prerendered. The receiver owns the outcome and retry semantics. A static copy remains useful if that receiver is absent. See [commercial interactions](../commercial-interactions.md) for the managed form contract and its limits.

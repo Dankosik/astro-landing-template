@@ -27,6 +27,15 @@ Choose the layout, type scale and art direction for the brief. Provide intrinsic
 
 The base HTTP policy permits local images, type and external stylesheets on the same origin. It blocks scripts and forms. A new interactive feature must declare its real network needs, work with the resulting policy and stay absent from unrelated pages. Read [commercial interactions](commercial-interactions.md) before adding a receiver or tracker.
 
+### Add one managed form
+
+1. Start with the [quote page](../tests/fixtures/forms/pages/contact.astro) and its [plain sibling](../tests/fixtures/forms/pages/index.astro). Keep the form and module in the product page. Leave the shared document alone. Use one labelled, uniquely named text control per approved field. For example, replace `message` with `project`, change its label and instructions, link its error element as `project-error` and give `fields.project` a useful correction. Match the names and validation rules at the receiver. Keep the submit button, recovery advice and initially empty status region.
+2. Rewrite all messages. The [enhancement](../src/platform/forms/enhance.ts) waits up to ten seconds for the complete reply, a local responsiveness choice for a small text form. Only a [positive acknowledgement](commercial-interactions.md#formcarry-contract) clears the form. Provide a real way to check an uncertain submission before sending again. A native submission navigates away, so show this advice before the button too.
+3. Keep test builds on loopback. In [the product list](../tests/products.mjs), add `form: contact` to the site for the same route and test destinations, or supply your own `{ path, preview, production }`. Match the trailing slash and both actions in the built page. Adapt the [receiver's expected body](../tests/receiver.mjs) and [browser journey](../tests/forms.spec.ts) in your product tests for different fields. Retain the original fixture as a control. Run the checks below with synthetic input.
+4. For a separately authorized release, use the public Formcarry endpoint only in the production build. Configure the recipient, spam rules, retention and follow-up in the product's account. No private key belongs in Astro. Give preview its own isolated destination or omit the form and explain why it is unavailable. Pair the page with the [host policy](delivery.md#enable-a-managed-form). Check both browser paths on the chosen service before relying on them.
+
+To remove the integration, replace the form and its script with the new action, drop the site's `form` entry, unset the form settings and rebuild. Verify that the site emits no executable assets, remote hints or receiver traffic and that Caddy blocks forms again. The test fixture can remain without adding anything to the distribution.
+
 ## 4. Verify the visitor journey
 
 Run the [local checks](development/contributing.md). Inspect the built site on a phone-sized viewport and a desktop. Follow the main action to its observable outcome, exercise a missing URL and inspect [what the browser downloads](browser.md). For external actions, verify the destination without creating a real side effect.

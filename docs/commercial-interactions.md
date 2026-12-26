@@ -1,6 +1,6 @@
 # Commercial interactions
 
-**Design direction for future work.** The current site uses a direct download. It ships no receiver, tracker or consent store.
+The reference site uses a direct download. A product can opt into a [Formcarry adapter](../src/platform/forms/formcarry.ts) on a form page. The [loopback receiver](../tests/receiver.mjs) exists only for tests. The template supplies no live destination, tracker or consent store.
 
 ## Choose the smallest useful contract
 
@@ -12,19 +12,37 @@
 
 A browser can observe a click. A receiver can confirm acceptance. A notification service can confirm its own delivery stage. Keep these events distinct in the interface and in analytics.
 
+## Formcarry contract
+
+Use the [public form endpoint](https://formcarry.com/docs/quickstart) from the product's dashboard, `https://formcarry.com/s/FORM_ID`. A live integration needs a configured account. Keep API keys, notification credentials and recipient settings out of the site. Review the recipient, validation rules, spam filtering, data collection and retention before enabling it.
+
+Both paths POST UTF-8 `application/x-www-form-urlencoded` data. The example sends only `email` and `message`. Choose named controls and pass the same approved string fields to `submitForm(form.action, fields, signal)`. The adapter sends every entry in that record. Formcarry also accepts multipart and JSON. File uploads and repeated field names are outside this adapter.
+
+* **Native navigation.** Formcarry serves a thank-you page by default and documents [error pages for refusals](https://formcarry.com/blog/spam-form-submissions/). Leave custom redirects off. The receiver owns the next page. Explain how to return, correct errors or contact the product if the outcome is unclear. Never infer acceptance from the return URL.
+* **Enhanced submission.** Request [JSON with the Accept header](https://formcarry.com/docs/frameworks/javascript). The adapter omits credentials and refuses redirects. Allow the exact destination in the host's form and connection policies. The provider must allow the browser to read both success and error replies. [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) can hide a reply after a simple POST reaches the recipient. Enforce preview isolation at the [host](delivery.md).
+
+The adapter checks the HTTP status, JSON media type and matching numeric `code`. It expects a string `message` and leaves visitor-facing wording to the product.
+
+| Evidence | Outcome and next step |
+| --- | --- |
+| HTTP 200, `status: "success"`, no errors | Accepted. Clear the submitted fields. [Formcarry describes storage and subsequent delivery separately](https://formcarry.com/docs/how-it-works). Acceptance alone cannot confirm inbox or CRM delivery. |
+| HTTP 422, `status: "error"`, [field errors](https://formcarry.com/docs/features/field-validations) with messages for submitted names | Rejected. Keep the values and identify the fields to correct. |
+| HTTP 429 with the provider's [rate limit response](https://formcarry.com/blog/spam-form-submissions/) | Rejected with no field errors. Ask the visitor to wait 15 seconds. The [documented limits](https://formcarry.com/docs/quickstart) are one submission per form per IP address every 15 seconds and 50 MB per request. |
+| Anything else, including HTML, malformed JSON, server errors, redirects and lost replies | Uncertain. Preserve the input. Offer a way to check with the product before risking a duplicate. |
+
+Use one abort signal for the request and response body. The documented submission interface gives no idempotency guarantee. Never retry automatically. A rate limit cannot resolve an earlier uncertain submission.
+
+Run `node --test tests/receiver.test.mjs` to exercise HTTP with synthetic data. The receiver counts POSTs and accepted records independently. In both lost-reply tests the server receives one POST. Only one test records an acceptance. The fixture uses 303 redirects to `/thanks` and `/error`. The cited provider documents leave the exact native validation navigation unspecified.
+
+**Transport replay is possible.** In an additional Chromium check, we submitted on the same page after a rejection and a rate limit. The receiver accepted the POST on a reused HTTP/1.1 connection and dropped the connection before sending headers. Playwright showed one submission request, yet the receiver saw a second POST on a fresh connection and accepted both. With a fresh connection per request we saw one POST. The adapter makes one fetch attempt. A product requiring duplicate prevention needs a receiver that enforces it.
+
+Local checks use no live systems. Before launch, obtain authorization to verify the configured account's pages, redirects under the deployed policy, error recovery, cross-origin headers, acceptance and downstream delivery.
+
 ## Progressive enhancement
 
-Start with a native POST to a receiver that supports the chosen form encoding and a useful response without JavaScript. The landing page stays prerendered. Add inline validation and pending feedback only when useful. Preserve focus and entered values after a failed or uncertain send. Make status changes accessible. Test with scripts disabled and with a blocked third-party dependency.
+Keep the native POST usable on the prerendered page. Announce status changes and move focus to the first field requiring correction. Test with scripts disabled and blocked. An interactive challenge changes the no-script contract. Offer a usable alternative or explicitly constrain the supported flow. Never embed a shared per-visitor key in cached HTML.
 
-Authorize the destination for native form submission and separately for scripted connections if enabled. Verify cross-origin responses in a browser. An interactive challenge changes the no-script contract. Offer a usable alternative or explicitly constrain the supported flow. Never embed a shared per-visitor key in cached HTML.
-
-## Acceptance, rejection and uncertainty
-
-The receiving system defines a successful response. A generic successful status can be a redirected HTML error page. An interrupted connection may hide an accepted write. Show success only on positive evidence, surface field errors on rejection and communicate uncertainty without clearing the form. Never switch recipients automatically after an ambiguous result.
-
-If retries must be safe, agree on who creates the stable identifier, which payload it binds, how long the receiver remembers it and what concurrent attempts return. A client-side double-click guard cannot supply this contract. Keep attempts within one end-to-end deadline. Test a lost reply after acceptance as well as a failure before acceptance.
-
-Use durable storage only for an explicit durability promise. Separate acceptance from later email or CRM notifications. Define recovery, retention and ownership of personal data before enabling them.
+A pending state can prevent double clicks. If retries must be safe, agree with the receiver on who creates the stable identifier, which payload it binds, how long the receiver remembers it and what concurrent attempts return. Never switch recipients automatically after an ambiguous result.
 
 ## Privacy and attribution
 

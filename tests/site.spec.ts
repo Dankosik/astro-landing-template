@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { servers } from './servers';
 
-async function observe(page: Page, url: string, status = 200) {
+async function observe(page: Page, url: string, status = 200, enhanced = false) {
   const problems: string[] = [];
   const { origin } = new URL(url);
   await page.route(
@@ -11,7 +11,7 @@ async function observe(page: Page, url: string, status = 200) {
     route => route.abort(),
   );
   page.on('request', request => {
-    if (new URL(request.url()).origin !== origin || request.resourceType() === 'script') {
+    if (new URL(request.url()).origin !== origin || (request.resourceType() === 'script' && !enhanced)) {
       problems.push(`unexpected ${request.resourceType()} ${request.url()}`);
     }
   });
@@ -41,7 +41,7 @@ async function observe(page: Page, url: string, status = 200) {
   return problems;
 }
 
-for (const { name, mode, root, origin } of servers) {
+for (const { name, mode, root, origin, form } of servers) {
   for (const file of globSync('**/*.html', { cwd: root }).sort()) {
     const path = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
     const url = new URL(path, origin).href;
@@ -49,7 +49,7 @@ for (const { name, mode, root, origin } of servers) {
     test.describe(`${name} ${mode} ${path}`, () => {
       for (const width of [320, 390, 768, 1440]) {
         test(`resources, reflow and keyboard access at ${width}px`, async ({ page }) => {
-          const problems = await observe(page, url, status);
+          const problems = await observe(page, url, status, form?.path === path);
           const reduce = width === 320 || width === 768;
           await page.setViewportSize({ width, height: 850 });
           await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });

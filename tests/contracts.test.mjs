@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { products } from './products.mjs';
+import { contact, products } from './products.mjs';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
@@ -39,9 +39,22 @@ function checkDocument($, path) {
   assert.equal(invalid.length, 0, `${path} has missing image attributes or conflicting loading hints`);
 }
 
-function checkScripts($, path) {
-  assert.equal($('astro-island, script[src]').length, 0, `${path} loads client scripts`);
-  for (const script of $('script').toArray()) {
+function checkScripts($, path, action) {
+  assert.equal(
+    $('astro-island, [formaction], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=modulepreload]')
+      .length,
+    0,
+    path,
+  );
+  assert.equal($('form').length, Number(Boolean(action)), path);
+  assert.equal($('script[src]').length, Number(Boolean(action)), `${path} unexpected script count`);
+  if (action) {
+    assert.equal($('form').attr('action'), action, `${path} wrong recipient`);
+    assert.equal($('form').attr('method')?.toLowerCase(), 'post', path);
+    assert.equal($('script[src]').attr('type'), 'module', path);
+    assert.match($('script[src]').attr('src'), /^\/_astro\/[^/]+\.js$/, path);
+  }
+  for (const script of $('script:not([src])').toArray()) {
     assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
     assert.doesNotThrow(() => {
       const data = JSON.parse($(script).text());
@@ -60,9 +73,9 @@ function checkScripts($, path) {
 
 function checkLinks($, page, root, files) {
   for (const element of $(
-    'img, link[rel~=stylesheet], link[rel~=icon], link[rel~=preload][href], a',
+    'img, script[src], link[rel~=stylesheet], link[rel~=icon], link[rel~=preload][href], a',
   ).toArray()) {
-    const href = $(element).attr(element.tagName === 'img' ? 'src' : 'href');
+    const href = $(element).attr(['img', 'script'].includes(element.tagName) ? 'src' : 'href');
     assert.ok(href?.trim(), `${page.pathname} missing URL on <${element.tagName}>`);
     const url = new URL(href, page);
     if (url.origin !== origin && element.tagName === 'a') continue;
@@ -120,12 +133,20 @@ function checkSitemap(root, mode, indexable) {
   assert.deepEqual(pages.sort(), indexable.sort(), 'Sitemap must list exactly the indexable pages');
 }
 
-for (const { name, root, source } of products) {
+for (const { name, root, source, form } of products) {
   const { isIndexable } = await import(`../${source}/site/indexing.ts`);
   for (const mode of ['preview', 'production']) {
     test(`${name} ${mode} documents, local links and discovery agree`, () => {
       const build = `${root}/${mode}`;
       const files = new Set(globSync('**/*', { cwd: build }));
+      const scripts = globSync('**/*.{js,mjs,cjs}', { cwd: build });
+      assert.equal(scripts.length, Number(Boolean(form)), `${build} unexpected executable assets`);
+      if (form) assert.ok(files.has(`${form.path.slice(1)}index.html`), build);
+      for (const file of globSync('**/*.{html,js,css}', { cwd: build })) {
+        const content = read(build, file);
+        assert.doesNotMatch(content, /formcarry\.com|startReceiver/, file);
+        if (form && mode === 'preview') assert.ok(!content.includes(form.production), file);
+      }
       assert.ok(files.has('index.html') && files.has('404.html'), `${build} needs a root and error page`);
       const indexable = [];
       for (const path of files) {
@@ -133,7 +154,7 @@ for (const { name, root, source } of products) {
         const page = new URL(`/${path}`.replace(/\/index\.html$/, '/'), origin);
         const $ = load(read(build, path));
         checkDocument($, path);
-        checkScripts($, path);
+        checkScripts($, path, form?.path === page.pathname ? form[mode] : undefined);
         checkLinks($, page, build, files);
         const include = mode === 'production' && path !== '404.html' && isIndexable(page.pathname);
         checkDiscovery($, page, include);
@@ -171,4 +192,10 @@ test('plain pages allow JSON-LD and reject client code', () => {
   ]) {
     assert.throws(() => checkScripts(load(html), '/example/'), /example\//, html);
   }
+});
+
+test('a preview with a protected action fails the build contract before submission', () => {
+  const page = load(`<form action="${contact.production}" method="post"></form>
+    <script type="module" src="/_astro/form.js"></script>`);
+  assert.throws(() => checkScripts(page, contact.path, contact.preview), /wrong recipient/);
 });

@@ -31,6 +31,22 @@ docker run --rm -p 127.0.0.1:8080:8080 landing-local
 
 This local example intentionally omits the production host. The container runs as UID 10001 and serves `/srv/site` without Node. The build context admits the Caddyfile and distribution, excluding `.env`, `.env.*` and `.checks` under the distribution. Inspect the complete build before packaging. The filter cannot catch credentials embedded in generated files.
 
+## Enable a managed form
+
+The [form example](building-a-landing.md#add-one-managed-form) needs HTTP Content Security Policy on every response. Leave all form settings unset for ordinary sites. For one enhanced page, set `FORM_PATH` to the exact directory URL path with a trailing slash (default `/contact/`). Caddy covers that page and its explicit `index.html`. Use trusted deployment values only, with one full endpoint URL including the form ID, no query, fragment or wildcard. Use HTTPS outside loopback.
+
+| Deployment | Caddy environment | Permitted destination |
+| --- | --- | --- |
+| Production | `PRODUCTION_HOST` matches the canonical hostname and `FORM_ACTION` matches the built action | Only that endpoint on the matching host |
+| Preview | Set only `PREVIEW_FORM_ACTION` to an isolated endpoint matching the preview HTML | Only the isolated endpoint |
+| Missing or incorrect production host with a production action | No matching production policy | None |
+
+On the enabled document, `form-action` permits the native POST, `connect-src` permits the same URL for fetch and `script-src 'self'` allows the local module. Leave redirects and provider challenges off unless tested. Keep the restrictive policy everywhere else. Pass the same environment to the container when using Docker.
+
+Keep the two environments separate. Never set the preview variable to a live endpoint or reuse the production hostname on a preview server. Preserve the actual Host through the edge and separate caches by host. A copied production page on a different host under this profile cannot post to the protected endpoint, even without JavaScript. An arbitrary file host that drops the policy, a proxy that rewrites Host or a client ignoring CSP falls outside this guarantee. Neither CORS nor noindex prevents a native POST. The public endpoint itself still needs provider-side abuse controls.
+
+If delivery fails, remove the form permissions and restore the previous matching site and policy together. Existing tabs can retain the old document. Disable the endpoint at the provider if submissions must stop immediately.
+
 ## Verify the host
 
 After `pnpm run build:fixtures`, run these from the repository root. The first requires native Caddy. The second requires a running local Docker engine.
@@ -40,7 +56,7 @@ node --test tests/delivery.test.mjs
 pnpm test:container
 ```
 
-The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages the site's preview and production copies, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
+The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages preview and production copies of the site and form fixture, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
 
 To update Caddy, review the [official image](https://hub.docker.com/_/caddy) and release notes. Set `version` to the chosen release and run `docker buildx imagetools inspect "caddy:${version}-alpine"`. Update the version in [the tool pins](../.tool-versions) and the tag and top-level multi-platform digest in [the Dockerfile](../deploy/Dockerfile) together. Rerun both checks with the new versions.
 
@@ -48,7 +64,7 @@ To update Caddy, review the [official image](https://hub.docker.com/_/caddy) and
 
 * Serve directory indexes and redirect missing trailing slashes while preserving the path and query. Return the error document with status 404, `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow` for direct error URLs and missing files, including missing assets.
 * Revalidate documents and stable names with `Cache-Control: no-cache` and validators that change with the content. Reserve `/_astro/` for fingerprinted assets. Successful responses there can be immutable for one year.
-* Match the [reference response policy](../deploy/Caddyfile) on documents, assets, redirects and errors. It allows local styles, images and fonts and blocks executable scripts, embedding and form submissions. Reject alternate hosts or add the noindex header to all their responses. Keep the public host in the cache key so indexing headers cannot leak across hosts.
+* Match the [reference response policy](../deploy/Caddyfile) on documents, assets, redirects and errors. The default allows local styles, images and fonts and blocks executable scripts, embedding and form submissions. Apply any form exception only to its intended document and host as described above. Reject alternate hosts or add the noindex header to all their responses. Keep the public host in the cache key so indexing headers cannot leak across hosts.
 * Keep preview destinations, analytics and secrets separate from production. Deploy only the intended build directory. Ensure no host feature injects tracking scripts or rewrites the published HTML.
 
 ## Release and recovery

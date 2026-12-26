@@ -1,6 +1,6 @@
 # Browser checks
 
-Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4396. It loads the preview and production files for every [product](../tests/products.mjs). Both use loopback hostnames. The [delivery checks](delivery.md) cover the public Host policy separately.
+Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399. It loads the preview and production files for every [product](../tests/products.mjs) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
 
 The automated target is the Chromium bundled with the locked Playwright version. The examples require native links, keyboard access and a download. Their automated checks use Chromium's layout shift and largest contentful paint observations. No product brief establishes a wider browser matrix. Choose additional engines and devices from the adopting site's audience. Physical iOS, Android, Firefox, Safari, assistive technology and real browser zoom remain unverified.
 
@@ -9,6 +9,21 @@ The automated target is the Chromium bundled with the locked Playwright version.
 * [Shared checks](../tests/site.spec.ts) discover HTML from each build. They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
 * Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
 * Keep the actual action in the product tests. The [text example](../tests/text.spec.ts) follows its link by keyboard with JavaScript disabled. Playwright fulfills the reserved destination locally. This proves navigation only.
+
+## Managed form journey
+
+After `pnpm check`, run `pnpm test:browser tests/forms.spec.ts`. Each scenario starts fresh [receivers](../tests/receiver.mjs) as needed on ports 4410 (preview) and 4411 (production stand-in). No account or credentials are used. The counts below are POSTs observed and records accepted by that test receiver.
+
+| Reply | JavaScript off | Module blocked | Module running | POSTs / accepted per run |
+| --- | --- | --- | --- | --- |
+| Acknowledgement | Thank-you page | Thank-you page | Confirmation, fields cleared | 1 / 1 |
+| Field refusal | Correction page, Back | Correction page, Back | Email error and focus, input retained | 1 / 0 |
+| Unrelated 200 HTML | Maintenance page | Maintenance page | Uncertain, input retained | 1 / 0 |
+| Connection dropped after acceptance | Navigation failed | Navigation failed | Uncertain, input retained | 1 / 1 |
+
+These are local Chromium observations on fresh connections. A [reused connection can produce a duplicate](commercial-interactions.md#formcarry-contract). With JavaScript off or blocked the browser and receiver control navigation. The form explains how to recover before visitors leave the site. No return URL counts as confirmation.
+
+The same suite submits from preview and checks that the protected receiver sees zero POSTs. It deliberately changes the preview action, serves production on an alternate hostname and omits the production host. Each case must produce a browser policy violation and zero deliveries. Other cases cover native constraints, rapid submissions, a stalled response body, a missing CORS header after acceptance, offline use, malformed JSON, redirects, refusal due to rate limiting, a server error and loss before acceptance.
 
 ## Cold-load comparison
 
