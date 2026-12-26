@@ -37,7 +37,7 @@ After `pnpm run build:fixtures`, run these from the repository root. The first r
 
 ```sh
 node --test tests/delivery.test.mjs
-DELIVERY_CONTAINER=1 node --test tests/delivery.test.mjs
+pnpm test:container
 ```
 
 The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages the site's preview and production copies, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
