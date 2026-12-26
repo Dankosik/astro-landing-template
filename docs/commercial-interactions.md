@@ -34,6 +34,8 @@ Use one abort signal for the request and response body. The documented submissio
 
 Run `node --test tests/receiver.test.mjs` to exercise HTTP with synthetic data. The receiver counts POSTs and accepted records independently. In both lost-reply tests the server receives one POST. Only one test records an acceptance. The fixture uses 303 redirects to `/thanks` and `/error`. The cited provider documents leave the exact native validation navigation unspecified.
 
+**Transport replay is possible.** In an additional Chromium check, we submitted on the same page after a rejection and a rate limit. The receiver accepted the POST on a reused HTTP/1.1 connection and dropped the connection before sending headers. Playwright showed one submission request, yet the receiver saw a second POST on a fresh connection and accepted both. With a fresh connection per request we saw one POST. The adapter makes one fetch attempt. A product requiring duplicate prevention needs a receiver that enforces it.
+
 Local checks use no live systems. Before launch, obtain authorization to verify the configured account's pages, redirects under the deployed policy, error recovery, cross-origin headers, acceptance and downstream delivery.
 
 ## Progressive enhancement

@@ -14,6 +14,20 @@ async function setup(t, mode) {
   return receiver;
 }
 
+test('the delayed receiver sends headers before releasing the acknowledgement', async t => {
+  const receiver = await setup(t, 'delayed');
+  const response = await fetch(receiver.action, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: new URLSearchParams(fields),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(receiver.accepted, 1);
+  receiver.release();
+  assert.equal((await response.json()).status, 'success');
+});
+
 for (const [mode, destination, accepted] of [
   ['accepted', '/thanks', 1],
   ['rejected', '/error', 0],

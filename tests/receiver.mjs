@@ -40,8 +40,14 @@ export async function startReceiver({ origin, port = 0 }) {
   const server = createServer(async (req, res) => {
     const html = (heading, detail = '') =>
       res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<h1>${heading}</h1><p>${detail}</p>`);
-    const json = (status, data) =>
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(data));
+    const json = async (status, data) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+      if (receiver.mode === 'delayed') {
+        res.flushHeaders();
+        await pending.promise;
+      }
+      res.end(JSON.stringify(data));
+    };
     const redirect = location => res.writeHead(303, { Location: location }).end();
     res.setHeader('Access-Control-Allow-Origin', origin);
     // Following an unexpected redirect would yield a convincing but unrelated acknowledgement.
@@ -90,7 +96,6 @@ export async function startReceiver({ origin, port = 0 }) {
       case 'delayed':
       case 'accepted':
         receiver.accepted++;
-        if (receiver.mode === 'delayed') await pending.promise;
         return enhanced ? json(200, acknowledgement) : redirect('/thanks');
       default:
         throw new Error(`Unknown receiver mode: ${receiver.mode}`);
