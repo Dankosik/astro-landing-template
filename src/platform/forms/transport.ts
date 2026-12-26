@@ -24,14 +24,14 @@ export async function postForm(
     const response = await fetch(action, {
       method: 'POST',
       headers: { Accept: 'application/json', ...options?.headers },
-      mode: options?.mode,
+      ...(options && { mode: options.mode }),
       referrerPolicy: 'no-referrer',
       body: new URLSearchParams(fields),
       credentials: 'omit',
       redirect: 'error',
       signal,
     });
-    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
     if (type !== 'application/json') return { status: 'uncertain' };
     return classify(response.status, await response.json(), fields);
   } catch {

@@ -2,7 +2,6 @@ import { attribution } from '../platform/attribution/campaign';
 import { measure } from '../platform/measurement/plausible';
 
 const origin = import.meta.env.PUBLIC_ORIGIN;
-const cta = document.querySelector('[data-cta="enquiry"]');
 const mode = import.meta.env.PUBLIC_ATTRIBUTION;
 
 export const extraFields = mode
@@ -15,15 +14,16 @@ export const extraFields = mode
     })
   : undefined;
 
-const track = import.meta.env.PUBLIC_MEASURE
-  ? measure({
-      origin,
-      domain: 'consultancy.example',
-      locale: document.documentElement.lang === 'de-DE' ? 'de' : 'en',
-      page: cta ? 'home' : 'contact',
-      cta: 'enquiry',
-    })
-  : undefined;
-
-if (track) cta?.addEventListener('click', () => track('CTA Click'));
-export const onAccepted = track && (() => track('Lead Accepted'));
+function analytics() {
+  const cta = document.querySelector('[data-cta="enquiry"]');
+  const track = measure({
+    origin,
+    domain: 'consultancy.example',
+    locale: document.documentElement.lang === 'de-DE' ? 'de' : 'en',
+    page: cta ? 'home' : 'contact',
+    cta: 'enquiry',
+  });
+  cta?.addEventListener('click', () => track('CTA Click'));
+  return () => track('Lead Accepted');
+}
+export const onAccepted = import.meta.env.PUBLIC_MEASURE ? analytics() : undefined;

@@ -20,7 +20,7 @@ type ReceiverMode =
 interface Receiver {
   mode: ReceiverMode;
   action: string;
-  requests: { origin: string | undefined; enhanced: boolean; body: string }[];
+  requests: { origin: string | undefined; referer: string | undefined; enhanced: boolean; body: string }[];
   readonly observed: number;
   accepted: number;
   release(): void;
@@ -42,12 +42,19 @@ const refusal = {
 };
 
 // Each test owns a separate loopback server and supplies only synthetic data.
-export async function startReceiver({ origin, port = 0, allowCampaign = false }) {
-  const pending = Promise.withResolvers();
-  const receiver = {
+export async function startReceiver({
+  origin,
+  port = 0,
+  allowCampaign = false,
+}: {
+  origin: string;
+  port?: number;
+  allowCampaign?: boolean;
+}) {
+  const pending = Promise.withResolvers<void>();
+  const receiver: Receiver = {
     mode: 'accepted',
     action: '',
-    /** @type {{ origin?: string, referer?: string, enhanced: boolean, body: string }[]} */
     requests: [],
     get observed() {
       return this.requests.length;

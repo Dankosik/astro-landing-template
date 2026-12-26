@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, rmSync } from 'node:fs';
-import { examples, products } from './products.mjs';
+import { examples, modes, products } from './products.ts';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
@@ -13,6 +13,7 @@ for (const name of selected) {
 }
 for (const product of builds) {
   const { name, source, root } = product;
+  const example = 'scripts' in product ? product : undefined;
   if (selected.length && !selected.includes(name)) continue;
   const fixture = name !== 'site';
   if (fixture) {
@@ -23,10 +24,10 @@ for (const product of builds) {
     cpSync(`${source}/pages`, `${root}/src/pages`, { recursive: true });
     cpSync('src/pages/robots.txt.ts', `${root}/src/pages/robots.txt.ts`);
     cpSync(`${source}/site`, `${root}/src/site`, { recursive: true });
-    if (product.attribution || product.collector) {
+    if (example?.attribution || example?.collector) {
       cpSync('tests/fixtures/options', `${root}/src/site`, { recursive: true });
     }
-    if (product.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
+    if (example?.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
     cpSync(`${source}/public`, `${root}/public`, { recursive: true });
     execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit' });
   }
@@ -41,10 +42,10 @@ for (const product of builds) {
         SITE_ENV: mode,
         SITE_ORIGIN: mode === 'production' ? 'https://landing.example' : '',
         PUBLIC_ACTION: product.form?.[mode] ?? '',
-        PUBLIC_ORIGIN: mode === 'production' ? (product.origin ?? '') : '',
-        PUBLIC_ATTRIBUTION: product.attribution ?? '',
-        PUBLIC_MEASURE: product.collector ? 'on' : '',
-        PUBLIC_FIRST_PARTY: product.receiver && mode === 'production' ? 'on' : '',
+        PUBLIC_ORIGIN: mode === 'production' ? (example?.origin ?? '') : '',
+        PUBLIC_ATTRIBUTION: example?.attribution ?? '',
+        PUBLIC_MEASURE: example?.collector ? 'on' : '',
+        PUBLIC_FIRST_PARTY: example?.receiver && mode === 'production' ? 'on' : '',
       },
     });
   }

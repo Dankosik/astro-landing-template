@@ -1,11 +1,16 @@
 import { defineConfig } from '@playwright/test';
-import { formEnv } from './tests/products.mjs';
-import { exampleServers, servers, unconfigured } from './tests/servers';
+import { formEnv } from './tests/products.ts';
+import { exampleServers, serverFor, servers, unconfigured } from './tests/servers';
 
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  use: { baseURL: servers[0].origin, browserName: 'chromium' },
+  forbidOnly: !!process.env.CI,
+  use: {
+    baseURL: serverFor('site', 'preview').origin,
+    browserName: 'chromium',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
+  },
   webServer: [...servers, unconfigured, ...exampleServers].map(server => {
     const { mode, form, root, port, origin } = server;
     const production = mode === 'production' && port !== unconfigured.port;

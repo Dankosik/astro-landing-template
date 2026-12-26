@@ -15,6 +15,7 @@ const feedback = {
   fields: { email: copy.emailError, message: copy.messageError },
   pending,
   accepted,
+  reference: import.meta.env.PUBLIC_FIRST_PARTY ? copy.reference : undefined,
   rejected,
   rateLimited,
   uncertain,

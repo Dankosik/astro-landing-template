@@ -26,6 +26,7 @@ export const messages = {
     messageError: 'Please revise your workshop description.',
     pending: 'Sending your enquiry…',
     accepted: 'Your enquiry was accepted.',
+    reference: 'Keep this reference for your records.',
     rejected: 'Your enquiry was rejected. Check your entries or contact the demo operator.',
     rateLimited: 'Please wait at least 15 seconds before sending again.',
     uncertain:
@@ -55,6 +56,7 @@ export const messages = {
     messageError: 'Bitte überarbeiten Sie die Beschreibung Ihres Workshops.',
     pending: 'Ihre Anfrage wird gesendet…',
     accepted: 'Ihre Anfrage wurde angenommen.',
+    reference: 'Bitte bewahren Sie diese Referenznummer auf.',
     rejected: 'Ihre Anfrage wurde abgelehnt. Prüfen Sie Ihre Angaben oder kontaktieren Sie das Demo-Team.',
     rateLimited: 'Bitte warten Sie mindestens 15 Sekunden, bevor Sie die Anfrage erneut senden.',
     uncertain:
@@ -91,6 +93,7 @@ export const pages = translations({
     'messageError',
     'pending',
     'accepted',
+    'reference',
     'rejected',
     'rateLimited',
     'uncertain',

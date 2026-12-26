@@ -4,6 +4,7 @@ export interface Messages {
   fields: Record<string, string>;
   pending: string;
   accepted: string;
+  reference?: string;
   rejected: string;
   rateLimited: string;
   uncertain: string;
@@ -11,8 +12,8 @@ export interface Messages {
 
 interface Options {
   submit: Submit | undefined;
-  extraFields?: (action: string) => Record<string, string>;
-  onAccepted?: () => void;
+  extraFields?: ((action: string) => Record<string, string>) | undefined;
+  onAccepted?: (() => void) | undefined;
 }
 
 export function enhanceForm(
@@ -76,7 +77,12 @@ export function enhanceForm(
       invalid[0]?.input.focus();
     } else {
       status.textContent = messages[result.status];
-      if (result.status === 'accepted') form.reset();
+      if (result.status === 'accepted') {
+        form.reset();
+        if (result.reference && messages.reference) {
+          status.textContent += ` ${messages.reference} ${result.reference}`;
+        }
+      }
     }
     if (document.activeElement === button) status.scrollIntoView({ block: 'nearest' });
     // Keep observers outside the submission and never report a recovered acceptance twice.

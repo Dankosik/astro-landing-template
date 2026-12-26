@@ -37,8 +37,18 @@ export function formEnv(form: Product['form'], mode: Mode) {
 
 // Each browser suite owns its recipients. Keep the public HTTPS canonical separate
 // from the loopback origin where a test browser can exercise production behavior.
-/** @param {{attribution?: 'page'|'tab', collector?: number, receiver?: number}} options */
-function consultancy(name, port, options = {}) {
+interface Options {
+  attribution?: 'page' | 'tab';
+  collector?: number;
+  receiver?: number;
+}
+
+interface Example extends Options, Omit<Product, 'name'> {
+  name: 'dialog' | 'consultancy' | 'campaign' | 'local' | 'analytics' | 'integrated';
+  scripts: string[];
+}
+
+function consultancy(name: Example['name'], port: number, options: Options = {}): Example {
   return {
     name,
     source: 'tests/fixtures/consultancy',
@@ -49,24 +59,23 @@ function consultancy(name, port, options = {}) {
   };
 }
 
-export const examples = [
+const variants: Example[] = [
   {
     name: 'dialog',
     source: 'tests/fixtures/dialog',
     root: '.checks/dialog',
     scripts: ['/', '/other/'],
-    form: undefined,
-    receiver: undefined,
-    collector: undefined,
   },
   consultancy('consultancy', 4420),
   consultancy('campaign', 4422, { attribution: 'tab' }),
   consultancy('local', 4424, { attribution: 'page' }),
   consultancy('analytics', 4426, { collector: 4470 }),
   consultancy('integrated', 4428, { attribution: 'tab', collector: 4471, receiver: 4480 }),
-].map((example, index) => {
-  const port = 4430 + index * 2;
+];
+
+export const examples = variants.map((example, index) => {
+  const port = 4430 + index * modes.length;
   const origin = `http://127.0.0.1:${port + 1}`;
-  if (example.receiver) example.form.production = `${origin}/enquiries`;
+  if (example.receiver && example.form) example.form.production = `${origin}/enquiries`;
   return { ...example, port, origin };
 });

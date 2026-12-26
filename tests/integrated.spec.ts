@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test as base, expect, type Page } from '@playwright/test';
-import { startCollector } from './collector.mjs';
-import { startReceiver } from './receiver.mjs';
-import { productServer } from './servers';
+import { startCollector } from './collector.ts';
+import { startReceiver } from './receiver.ts';
+import { exampleServers, productServer } from './servers';
 
 const live = productServer('integrated', 'production');
 const preview = productServer('integrated', 'preview');
@@ -105,14 +105,17 @@ test('German validation, new acceptance, counted replay and reply lost after com
   const first = await response.json();
   expect(first.replayed).toBe(false);
   await expect(status).toContainText('angenommen');
+  await expect(status).toContainText(first.reference);
   expect(records(db)).toEqual([{ ...enquiry, ...campaign }]);
   await expect.poll(() => collector.requests.length).toBe(1);
-  expect(JSON.parse(collector.requests[0].body)).toEqual({
-    name: 'Lead Accepted',
-    domain: 'consultancy.example',
-    url: 'https://consultancy.example/contact',
-    props: { page: 'contact', locale: 'de' },
-  });
+  expect(collector.requests.map(r => JSON.parse(r.body))).toEqual([
+    {
+      name: 'Lead Accepted',
+      domain: 'consultancy.example',
+      url: 'https://consultancy.example/contact',
+      props: { page: 'contact', locale: 'de' },
+    },
+  ]);
 
   // Force a transport replay of the already counted key through the real proxy.
   const key = await response.request().headerValue('idempotency-key');
@@ -128,13 +131,17 @@ test('German validation, new acceptance, counted replay and reply lost after com
   const replay = page.waitForResponse('**/enquiries');
   await submit(page);
   expect(await (await replay).json()).toEqual({ ...first, replayed: true });
-  await expect(status).toContainText('angenommen');
+  await expect(status).toContainText(first.reference);
   expect(records(db)).toHaveLength(1);
 
   await page.route(
     '**/enquiries',
     async route => {
-      const committed = await route.fetch();
+      // Playwright reissues this POST outside Chromium. Preserve its Fetch Metadata.
+      const committed = await route.fetch({
+        headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
+      });
+      expect(committed.status()).toBe(200);
       expect((await committed.json()).replayed).toBe(false);
       await route.abort();
     },
@@ -224,7 +231,7 @@ for (const scripts of ['on', 'off', 'blocked']) {
         if (scripts === 'on') await expect(page.getByRole('status')).toContainText('accepted');
         else await expect(page.getByRole('heading')).toHaveText('Submission accepted');
         expect(sandbox.observed).toBe(1);
-        expect(Object.fromEntries(new URLSearchParams(sandbox.requests[0].body))).toEqual(enquiry);
+        expect(Object.fromEntries(new URLSearchParams(sandbox.requests[0]?.body))).toEqual(enquiry);
 
         await page.goto(wrong + entry);
         if (scripts === 'on') await page.locator('#accept-all').click();
@@ -271,3 +278,22 @@ for (const scripts of ['on', 'off', 'blocked']) {
     }
   });
 }
+
+test('only configured documents can connect to their chosen recipients', async ({ request }) => {
+  for (const server of exampleServers) {
+    for (const path of ['/', '/contact/', '/de/anfrage/index.html', '/notes/']) {
+      if (!server.form && path !== '/' && path !== '/notes/') continue;
+      const response = await request.get(server.origin + path);
+      const policy = response.headers()['content-security-policy'] ?? '';
+      const action = ['/contact/', '/de/anfrage/index.html'].includes(path)
+        ? server.form?.[server.mode]
+        : undefined;
+      const permitted = [];
+      if (action) permitted.push(action);
+      if (server.collector && server.mode === 'production') permitted.push(`${server.origin}/api/event`);
+      const connect = policy.split('; ').find(directive => directive.startsWith('connect-src '));
+      expect(connect?.split(' ').slice(1) ?? [], response.url()).toEqual(permitted);
+      expect(policy).toContain(`form-action ${action ?? "'none'"}`);
+    }
+  }
+});

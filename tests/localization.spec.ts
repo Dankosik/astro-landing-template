@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect } from '@playwright/test';
-import { startReceiver } from './receiver.mjs';
+import { startReceiver } from './receiver.ts';
 import { productServer } from './servers';
 
 const { origin, form } = productServer('consultancy', 'production');

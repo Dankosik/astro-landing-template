@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { startCollector } from './collector.mjs';
-import { startReceiver } from './receiver.mjs';
+import { startCollector } from './collector.ts';
+import { startReceiver } from './receiver.ts';
 import { productServer } from './servers';
 
 const spring = { utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'spring' };
@@ -384,6 +384,8 @@ test.describe('measurement without attribution', () => {
         expect(method).toBe('POST');
         expect(url).toBe('/api/event');
         expect(headers['content-type']).toBe('application/json');
+        expect(headers['user-agent']).toContain('Chrome');
+        expect(headers['x-forwarded-for']).toBe('127.0.0.1');
         expect(headers.referer).toBeUndefined();
         expect(headers.cookie).toBeUndefined();
         expect(headers.origin).toBeUndefined();

@@ -1,4 +1,4 @@
-import { examples, products } from './products.mjs';
+import { examples, modes, products } from './products.ts';
 
 const firstPort = 4391;
 export const servers = products.flatMap(({ name, root, form }, product) =>
@@ -24,7 +24,7 @@ export const unconfigured = {
 };
 
 export const exampleServers = examples.flatMap(example =>
-  ['preview', 'production'].map((mode, profile) => {
+  modes.map((mode, profile) => {
     const port = example.port + profile;
     return {
       ...example,

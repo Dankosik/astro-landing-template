@@ -16,7 +16,7 @@ In another terminal, check the loopback listener and serve the synthetic example
 
 ```sh
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4499/readyz
-pnpm exec node tests/build.mjs integrated
+pnpm build:fixtures integrated
 PORT=4441 SITE_ROOT=.checks/integrated/production PRODUCTION_HOST=127.0.0.1 \
   FORM_ACTION=http://127.0.0.1:4441/enquiries RECEIVER_UPSTREAM=127.0.0.1:4499 \
   EXTRA_FORM_PATHS='/de/anfrage/ /de/anfrage/index.html' REFERRER_POLICY=no-referrer \

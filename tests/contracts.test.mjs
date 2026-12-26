@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { contact, fixtureForm, products } from './products.ts';
+import { contact, examples, fixtureForm, modes, products } from './products.ts';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
@@ -39,7 +39,7 @@ function checkDocument($, path) {
   assert.equal(invalid.length, 0, `${path} has missing image attributes or conflicting loading hints`);
 }
 
-function checkScripts($, path, action) {
+function checkScripts($, path, action, additionalModules = 0) {
   assert.equal(
     $('astro-island, [formaction], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=modulepreload]')
       .length,
@@ -47,12 +47,18 @@ function checkScripts($, path, action) {
     path,
   );
   assert.equal($('form').length, Number(Boolean(action)), path);
-  assert.equal($('script[src]').length, Number(Boolean(action)), `${path} unexpected script count`);
+  assert.equal(
+    $('script[src]').length,
+    Number(Boolean(action)) + additionalModules,
+    `${path} unexpected script count`,
+  );
   if (action) {
     assert.equal($('form').attr('action'), action, `${path} wrong recipient`);
     assert.equal($('form').attr('method')?.toLowerCase(), 'post', path);
-    assert.equal($('script[src]').attr('type'), 'module', path);
-    assert.match($('script[src]').attr('src'), /^\/_astro\/[^/]+\.js$/, path);
+  }
+  for (const script of $('script[src]').toArray()) {
+    assert.equal($(script).attr('type'), 'module', path);
+    assert.match($(script).attr('src'), /^\/_astro\/[^/]+\.js$/, path);
   }
   for (const script of $('script:not([src])').toArray()) {
     assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
@@ -133,18 +139,33 @@ function checkSitemap(root, mode, indexable) {
   assert.deepEqual(pages.sort(), indexable.sort(), 'Sitemap must list exactly the indexable pages');
 }
 
-for (const { name, root, source, form } of products) {
+for (const product of [...products, ...examples]) {
+  const { name, root, source, form, collector, receiver, attribution } = product;
+  const consent = Boolean(collector || attribution);
+  const dialog = name === 'dialog' || name === 'integrated';
   const { isIndexable } = await import(`../${source}/site/indexing.ts`);
-  for (const mode of ['preview', 'production']) {
+  for (const mode of modes) {
     test(`${name} ${mode} documents, local links and discovery agree`, () => {
       const build = `${root}/${mode}`;
       const files = new Set(globSync('**/*', { cwd: build }));
       const scripts = globSync('**/*.{js,mjs,cjs}', { cwd: build });
-      assert.equal(scripts.length, Number(Boolean(form)), `${build} unexpected executable assets`);
+      if (!consent && !dialog)
+        assert.equal(scripts.length, Number(Boolean(form)), `${build} unexpected executable assets`);
+      const code = scripts.map(path => read(build, path)).join('\n');
+      assert.equal(code.includes('sessionStorage'), consent, build);
+      assert.equal(code.includes('utm_campaign'), Boolean(attribution), build);
+      assert.equal(code.includes('showModal'), dialog, build);
+      assert.equal(code.includes('Idempotency-Key'), Boolean(receiver && mode === 'production'), build);
+      assert.equal(code.includes('/api/event'), Boolean(collector), build);
+      if (!collector) assert.doesNotMatch(code, /plausible|consultancy\.example|Lead Accepted|CTA Click/i);
       if (form) assert.ok(files.has(`${form.path.slice(1)}index.html`), build);
       for (const file of globSync('**/*.{html,js,css}', { cwd: build })) {
         const content = read(build, file);
-        assert.doesNotMatch(content, /formcarry\.com|startReceiver/, file);
+        assert.doesNotMatch(
+          content,
+          /formcarry\.com|startReceiver|RECEIVER_DB|node:sqlite|startCollector/,
+          file,
+        );
         if (form && mode === 'preview') assert.ok(!content.includes(form.production), file);
       }
       assert.ok(files.has('index.html') && files.has('404.html'), `${build} needs a root and error page`);
@@ -154,7 +175,15 @@ for (const { name, root, source, form } of products) {
         const page = new URL(`/${path}`.replace(/\/index\.html$/, '/'), origin);
         const $ = load(read(build, path));
         checkDocument($, path);
-        checkScripts($, path, form?.path === page.pathname ? form[mode] : undefined);
+        const action =
+          form && (form.path === page.pathname || (product.scripts && page.pathname === '/de/anfrage/'))
+            ? form[mode]
+            : undefined;
+        const controls = consent && path !== '404.html';
+        const opener = dialog && product.scripts.includes(page.pathname) && page.pathname !== '/notes/';
+        assert.equal($('#consent').length, Number(controls), path);
+        assert.equal($('dialog').length > 0, opener, path);
+        checkScripts($, path, action, (controls ? 2 : 0) + Number(opener));
         checkLinks($, page, build, files);
         const include = mode === 'production' && path !== '404.html' && isIndexable(page.pathname);
         checkDiscovery($, page, include);
