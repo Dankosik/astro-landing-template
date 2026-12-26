@@ -63,6 +63,14 @@ Both proxy routes require POST, `Sec-Fetch-Site: same-origin`, the production ho
 
 Leave both production actions and upstreams unset on preview. Use an isolated preview form action where needed. On rollback close the affected routes, restore matching pages and permissions, then check old tabs and both hostnames. Preserve the [receiver database and recovery window](receiver.md#operate-and-recover) when changing code or destinations.
 
+### Allow a dialog on one page
+
+For a [dialog](dialog.md) on `/visit/`, add `dialogs: ['/visit/']` to the `site` entry in [tests/products.ts](../tests/products.ts). The test servers expand that directory into both URLs. Configure the deployed host separately. Set `SCRIPT_PATHS="/visit/ /visit/index.html"` on Caddy in each environment or pass `-e SCRIPT_PATHS="/visit/ /visit/index.html"` to `docker run`. Keep any other required paths. A dialog needs no form or event settings.
+
+Run the [host checks](#verify-the-host), then inspect the actual responses through your edge. For example, run `curl -i "$ORIGIN/visit/"` and `curl -i "$ORIGIN/visit/index.html"` with `ORIGIN` set to the target origin without a trailing slash. Both should return 200 and the same page. For a dialog alone, expect `script-src 'self'`, `form-action 'none'` and no `connect-src` override of `default-src 'none'`. A plain sibling and a missing URL should retain `script-src 'none'`.
+
+When moving the dialog, update the declaration and both host paths with the page change. Recheck both URLs of the old page while it is still reachable. Remove its permissions when it needs no scripts. After the last dialog, remove `dialogs` and unset `SCRIPT_PATHS` if no other page needs it. Rebuild, apply the matching host settings and verify the restrictive policy again.
+
 ## Verify the host
 
 After `pnpm run build:fixtures`, run these from the repository root. The first requires native Caddy. The second requires a running local Docker engine.
@@ -72,7 +80,7 @@ node --test tests/delivery.test.mjs
 pnpm test:container
 ```
 
-The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages preview and production copies of the site and form fixture, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
+The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages preview and production copies of the site, form fixture and dialog fixture, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
 
 To update Caddy, review the [official image](https://hub.docker.com/_/caddy) and release notes. Set `version` to the chosen release and run `docker buildx imagetools inspect "caddy:${version}-alpine"`. Update the version in [the tool pins](../.tool-versions) and the tag and top-level multi-platform digest in [the Dockerfile](../deploy/Dockerfile) together. Rerun both checks with the new versions.
 
