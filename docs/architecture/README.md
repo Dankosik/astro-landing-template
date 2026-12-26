@@ -19,6 +19,14 @@ Astro, web standards and maintained integrations
 
 Pass product data into assembly. Shared modules never reach up to read a brand configuration, discover sections or import pages. A product can use a capability directly when its page needs different semantics. Keep provider code out of the base document.
 
+### Checking imports
+
+`pnpm check` runs [the dependency test](../../tests/boundaries.test.mjs). Run it alone with `node --test tests/boundaries.test.mjs`. Local dependencies of `src/platform/` must stay inside that directory. Code outside its `assembly/` subdirectory counts as an independent capability and cannot import assembly. Product files can import both layers.
+
+The test reads static ES imports and re-exports, including types, in TypeScript, JavaScript and Astro frontmatter. It resolves relative paths and `tsconfig.json` aliases. It checks every platform module, so a local re-export reports the file and target where the dependency crosses the boundary.
+
+Dynamic imports, CommonJS, Vite-only resolution, unresolved modules, Astro client scripts and CSS imports inside stylesheets are outside this check. Use build and browser checks to verify which resources a page actually ships.
+
 ## Decisions
 
 ### Own the source
