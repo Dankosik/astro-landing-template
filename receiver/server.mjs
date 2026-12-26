@@ -41,14 +41,15 @@ async function submit(req, res) {
   const { fields, payload } = validate(data);
   if (fields) return reject(422, fields);
 
+  let result;
   try {
-    const result = save(db, key?.toLowerCase() ?? null, payload);
-    if (!result) return reject(409);
-    reply(200, result);
+    result = save(db, key?.toLowerCase() ?? null, payload);
   } catch {
     console.error('Could not confirm enquiry storage.');
-    reply(503, { status: 'uncertain' });
+    return reply(503, { status: 'uncertain' });
   }
+  if (!result) return reject(409);
+  reply(200, result);
 }
 
 const deadlines = { requestTimeout: 5000, headersTimeout: 5000, connectionsCheckingInterval: 500 };
