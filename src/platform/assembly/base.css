@@ -4,7 +4,7 @@
     outline-offset: 4px;
   }
 
-  :where(.skip-link) {
+  .skip-link {
     position: fixed;
     inset: 1rem auto auto 1rem;
     z-index: 1;

@@ -27,7 +27,7 @@ export async function postForm(
     const response = await fetch(action, {
       method: 'POST',
       headers: { Accept: 'application/json', ...options?.headers },
-      ...(options && { mode: options.mode }),
+      mode: options?.mode ?? 'cors',
       referrerPolicy: 'no-referrer',
       body: new URLSearchParams(fields),
       credentials: 'omit',

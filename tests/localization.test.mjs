@@ -103,14 +103,80 @@ test('required counterparts fail explicitly, excluded translations stay out of p
   assert.throws(() => translations(config), /Duplicate path for de: summary \(\/\)/);
   config.paths.summary.de = '/de/';
   assert.deepEqual(translations(config)[0].alternates, {});
+  config.paths.summary.de = '/de/%C3/';
+  assert.throws(() => translations(config), /Invalid path for de: summary/);
+  config.paths.summary = { en: '/café/', de: '/caf%C3%A9/' };
+  assert.throws(() => translations(config), /Duplicate path for de: summary/);
 });
 
-test('the Astro build identifies a missing German form message before publishing', t => {
-  const cwd = mkdtempSync('.checks/missing-translation-');
+function copySite(t) {
+  const cwd = mkdtempSync('.checks/translation-');
   t.after(() => rmSync(cwd, { force: true, recursive: true }));
   for (const file of ['astro.config.ts', 'package.json', 'tsconfig.json', 'src', 'public']) {
     cpSync(`${root}/${file}`, `${cwd}/${file}`, { recursive: true });
   }
+  return cwd;
+}
+
+function build(cwd) {
+  const result = spawnSync(resolve('node_modules/.bin/astro'), ['build'], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SITE_ENV: 'production',
+      SITE_ORIGIN: origin,
+      PUBLIC_ACTION: 'http://127.0.0.1:4421/s/test',
+      ASTRO_TELEMETRY_DISABLED: '1',
+    },
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return path => load(readFileSync(`${cwd}/dist/${path}`, 'utf8'), { xml: path.endsWith('.xml') });
+}
+
+test('Unicode routes agree with language links, canonical URLs and the sitemap', t => {
+  const cwd = copySite(t);
+  const file = `${cwd}/src/site/indexing.ts`;
+  const source = readFileSync(file, 'utf8');
+  const paths = source.replace("'/de/'", "'/de/über/'").replace("'/de/anfrage/'", "'/de/%C3%BCbung/'");
+  assert.notEqual(paths, source);
+  writeFileSync(file, paths);
+  const read = build(cwd);
+  const xml = read('sitemap-0.xml');
+  const sitemap = xml('loc')
+    .toArray()
+    .map(node => xml(node).text());
+  for (const [en, de] of [
+    ['', 'de/über/'],
+    ['contact/', 'de/übung/'],
+  ]) {
+    const url = encodeURI(`/${de}`);
+    const english = read(`${en}index.html`);
+    const german = read(`${de}index.html`);
+    assert.equal(english('nav a').attr('href'), url);
+    assert.equal(english('link[hreflang="de-DE"]').attr('href'), origin + url);
+    assert.equal(german('link[rel=canonical]').attr('href'), origin + url);
+    assert.equal(german('link[hreflang="en-GB"]').attr('href'), `${origin}/${en}`);
+    assert.ok(sitemap.includes(origin + url));
+  }
+});
+
+test('distinct scripts keep both hreflang links without repeating the same Open Graph locale', t => {
+  const cwd = copySite(t);
+  const file = `${cwd}/src/site/copy.ts`;
+  const source = readFileSync(file, 'utf8');
+  const scripts = source.replace('en-GB', 'sr-Latn-RS').replace('de-DE', 'sr-Cyrl-RS');
+  assert.notEqual(scripts, source);
+  writeFileSync(file, scripts);
+  const $ = build(cwd)('index.html');
+  assert.equal($('link[hreflang="sr-Latn-RS"]').attr('href'), `${origin}/`);
+  assert.equal($('link[hreflang="sr-Cyrl-RS"]').attr('href'), `${origin}/de/`);
+  assert.equal($('meta[property="og:locale"]').attr('content'), 'sr_RS');
+  assert.equal($('meta[property="og:locale:alternate"]').length, 0);
+});
+
+test('the Astro build identifies a missing German form message before publishing', t => {
+  const cwd = copySite(t);
   const copy = `${cwd}/src/site/copy.ts`;
   const source = readFileSync(copy, 'utf8');
   const broken = source.replace(/pending: 'Ihre .*?',/, '');

@@ -3,6 +3,13 @@ export const paths = {
   enquiry: { en: '/contact/', de: '/de/anfrage/' },
 };
 
+const published = new Set([
+  '/notes/',
+  ...Object.values(paths).flatMap(page =>
+    Object.values(page).map(path => new URL(path, 'https://example.org').pathname),
+  ),
+]);
+
 export function isIndexable(pathname: string): boolean {
-  return pathname === '/notes/' || Object.values(paths).some(page => Object.values(page).includes(pathname));
+  return published.has(pathname);
 }

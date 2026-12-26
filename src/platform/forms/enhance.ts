@@ -62,38 +62,37 @@ export function enhanceForm(
   }
 
   const send = async () => {
-    const action = form.action;
-    const values = Object.fromEntries(fields.map(({ name, input }) => [name, input.value]));
-    return submit(action, values, AbortSignal.timeout(10_000), extraFields?.(action));
+    // :disabled also covers controls inside a disabled fieldset.
+    const enabled = fields.filter(({ input }) => !input.matches(':disabled'));
+    const editable = enabled.filter(({ input }) => !input.readOnly);
+    for (const { input } of editable) input.readOnly = true;
+    try {
+      const action = form.action;
+      const values = Object.fromEntries(enabled.map(({ name, input }) => [name, input.value]));
+      return await submit(action, values, AbortSignal.timeout(10_000), extraFields?.(action));
+    } finally {
+      for (const { input } of editable) input.readOnly = false;
+    }
   };
 
   const showRejection = (result: Extract<Outcome, { status: 'rejected' }>) => {
-    switch (result.reason) {
-      case 'rate-limited':
-        status.textContent = messages.rateLimited;
-        return;
-      case 'generic':
-        status.textContent = messages.rejected;
-        return;
-      case 'fields':
-        status.textContent = messages.rejected;
-        break;
-    }
+    status.textContent = result.reason === 'rate-limited' ? messages.rateLimited : messages.rejected;
+    if (result.reason !== 'fields') return;
     const invalid = fields.filter(({ name }) => result.fields.includes(name));
     for (const { input, error, message } of invalid) {
       input.setAttribute('aria-invalid', 'true');
       error.textContent = message;
     }
-    invalid[0]?.input.focus();
+    return invalid[0]?.input;
   };
 
   const finish = (result: Outcome) => {
     button.removeAttribute('aria-disabled');
-    for (const { input } of fields) input.readOnly = false;
     status.dataset.state = result.status;
+    let correction: HTMLInputElement | HTMLTextAreaElement | undefined;
     switch (result.status) {
       case 'rejected':
-        showRejection(result);
+        correction = showRejection(result);
         break;
       case 'uncertain':
         status.textContent = messages.uncertain;
@@ -106,7 +105,11 @@ export function enhanceForm(
         }
         break;
     }
-    if (document.activeElement === button) status.scrollIntoView({ block: 'nearest' });
+    // Enter can submit from a text field. Leave visitors who moved on in place.
+    if (form.contains(document.activeElement)) {
+      if (correction) correction.focus();
+      else status.scrollIntoView({ block: 'nearest' });
+    }
     if (result.status === 'accepted' && !result.replayed) return onAccepted?.();
   };
 
@@ -117,10 +120,7 @@ export function enhanceForm(
     status.dataset.state = 'pending';
     status.textContent = messages.pending;
     button.setAttribute('aria-disabled', 'true');
-    for (const { input, clearError } of fields) {
-      clearError();
-      input.readOnly = true;
-    }
+    for (const { clearError } of fields) clearError();
     // Only submission failures are uncertain. An observer cannot undo a confirmed acceptance.
     send()
       .then(finish, () => finish({ status: 'uncertain' }))

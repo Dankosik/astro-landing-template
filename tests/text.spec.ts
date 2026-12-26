@@ -1,9 +1,25 @@
 import { expect, type Page, test } from '@playwright/test';
-import { servers } from './servers';
+import { serverFor, servers } from './servers';
 
 test.use({ javaScriptEnabled: false });
 
 const destination = 'https://booking.example/intro';
+
+test('the focused skip link stays readable on a dark page', async ({ page }) => {
+  await page.goto(serverFor('text', 'production').origin);
+  await page.locator('body').evaluate(body => {
+    body.style.backgroundColor = '#101010';
+    body.style.color = 'white';
+  });
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to main content' });
+  await expect(skip).toBeFocused();
+  const colors = await skip.evaluate(link => {
+    const { color, backgroundColor } = getComputedStyle(link);
+    return { color, backgroundColor };
+  });
+  expect(colors.color).not.toBe(colors.backgroundColor);
+});
 
 async function isolate(page: Page, origin: string) {
   const unexpected: string[] = [];

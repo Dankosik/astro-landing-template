@@ -38,19 +38,31 @@ export function translations<L extends string, Message extends string, Page exte
   const seen = new Set<string>();
   return (Object.keys(paths) as Page[]).flatMap(page => {
     const variants = keys.map(locale => {
-      const path = paths[page][locale];
-      if (!path) throw new Error(`Missing path for ${locale}: ${page}`);
-      const url = URL.parse(path, 'https://example.org');
-      if (url?.pathname !== path || !path.endsWith('/') || path.startsWith('//')) {
+      const source = paths[page][locale];
+      if (!source) throw new Error(`Missing path for ${locale}: ${page}`);
+      const path = URL.parse(source, 'https://example.org')?.pathname;
+      if (
+        !path ||
+        !source.endsWith('/') ||
+        source.startsWith('//') ||
+        (path !== source && path !== encodeURI(source))
+      ) {
         throw new Error(
-          `Invalid path for ${locale}: ${page} (${path}). Use a canonical root-relative path ending with "/".`,
+          `Invalid path for ${locale}: ${page} (${source}). Use a canonical root-relative path ending with "/".`,
         );
       }
-      if (seen.has(path)) {
+      // Astro matches decoded routes, while indexing and links use URL pathnames.
+      let route: string;
+      try {
+        route = decodeURI(path);
+      } catch (cause) {
+        throw new Error(`Invalid path for ${locale}: ${page} (${source}). Check URL encoding.`, { cause });
+      }
+      if (seen.has(route)) {
         throw new Error(`Duplicate path for ${locale}: ${page} (${path})`);
       }
-      seen.add(path);
-      return { locale, path, ...locales[locale] };
+      seen.add(route);
+      return { locale, path, route, ...locales[locale] };
     });
     const published = variants.filter(({ path }) => isIndexable(path));
     const alternates: Record<string, string> = {};

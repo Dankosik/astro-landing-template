@@ -72,9 +72,10 @@ export function attribution({
     if (mode === 'tab') clearTabCampaign();
   }
 
-  function scheduleClear(remaining: number) {
+  function scheduleExpiryCheck(remaining: number) {
     window.clearTimeout(timer);
-    timer = window.setTimeout(clear, remaining);
+    // Longer delays overflow the browser timer. Recheck the original deadline on wake.
+    timer = window.setTimeout(read, Math.min(remaining, 2_147_483_647));
   }
 
   function read(): Fields | undefined {
@@ -85,7 +86,7 @@ export function attribution({
       clear();
       return;
     }
-    scheduleClear(active.remaining);
+    scheduleExpiryCheck(active.remaining);
     return { ...active.fields };
   }
 
@@ -108,7 +109,7 @@ export function attribution({
     const touch = { fields: approved, expires: Date.now() + lifetimeMs };
     if (mode === 'page') local = touch;
     else if (!saveTabCampaign(touch)) return;
-    scheduleClear(lifetimeMs);
+    scheduleExpiryCheck(lifetimeMs);
   });
 
   return action => {

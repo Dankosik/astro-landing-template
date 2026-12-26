@@ -279,6 +279,23 @@ test('changing the configured action before submit strips attribution', async ({
 
 test.describe('page-local attribution', () => {
   test.use({ product: 'local' });
+  test('a 30-day deadline survives the browser timer limit without extending on use', async ({
+    page,
+    live,
+  }) => {
+    const day = 86_400_000;
+    await page.goto(`/contact/${query}`);
+    await page.clock.install();
+    await page.locator('#marketing').check();
+    await page.clock.fastForward(24 * day);
+    await page.clock.fastForward(5 * day);
+    await submit(page);
+    checkBody(live, { ...fields, ...spring });
+    await page.clock.fastForward(day + 1000);
+    await submit(page);
+    checkBody(live, fields, 2);
+  });
+
   test('only an approved query on the form page can contribute fields', async ({ page, live }) => {
     await page.goto(`/${query}`);
     await page.locator('#marketing').check();
