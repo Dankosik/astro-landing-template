@@ -51,7 +51,13 @@ function activeTouch(touch: unknown, policy: Policy, now: number, lifetimeMs: nu
   return { fields: touch.fields, remaining };
 }
 
-export function attribution({ origin, recipient, mode, lifetimeMs, fields: policy }: Options) {
+export function attribution({
+  origin,
+  recipient,
+  mode,
+  lifetimeMs,
+  fields: policy,
+}: Options): (action: string) => Fields {
   if (origin !== location.origin) return () => ({});
 
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -105,7 +111,7 @@ export function attribution({ origin, recipient, mode, lifetimeMs, fields: polic
     scheduleClear(lifetimeMs);
   });
 
-  return (action: string): Fields => {
+  return action => {
     if (!currentConsent().marketing) {
       clear();
       return {};

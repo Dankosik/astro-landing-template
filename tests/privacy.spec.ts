@@ -477,6 +477,30 @@ test.describe('measurement without attribution', () => {
     ]);
   });
 
+  test('a blocked analytics module leaves the enquiry link and form usable', async ({
+    page,
+    live,
+    tracking,
+    collector,
+  }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
+    await page.route(adapter, route => route.abort());
+    await page.goto('/');
+    const blocked = page.waitForEvent(
+      'requestfailed',
+      request => new URL(request.url()).pathname === adapter,
+    );
+    await page.locator('#analytics').check();
+    await blocked;
+    await enquire(page);
+    await submit(page);
+    checkBody(live);
+    expect(tracking).toEqual([adapter, adapter]);
+    expect(collector.requests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test('withdrawal cancels activation while the adapter is still loading', async ({
     page,
     live,
