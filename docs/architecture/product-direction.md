@@ -89,6 +89,8 @@ Keep preview isolated from real submissions and reporting. Treat every shipped b
 
 ## What to build in what order
 
+The [implementation plan](../tasks/visitor-journeys/README.md) breaks these decisions into individual tasks, dependencies, parallel waves and acceptance checks.
+
 Begin with A1 and A2 because they catch visitor failures. B can proceed independently. Use C to prove that an optional interaction transfers to a new product. Use the evidence from D to choose the next investment.
 
 | Work | Scope and dependency | Acceptance and stopping point |
