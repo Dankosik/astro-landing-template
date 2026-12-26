@@ -1,0 +1,39 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(security) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
+
+:{$PORT:8080} {
+	bind {$BIND:127.0.0.1}
+	root * {$SITE_ROOT:dist}
+	encode zstd gzip
+	import security
+
+	@preview expression `"{$PRODUCTION_HOST:}" == "" || {host} != "{$PRODUCTION_HOST:}"`
+	header @preview X-Robots-Tag "noindex, nofollow"
+	@assets path /_astro/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@documents not path /_astro/*
+	header @documents Cache-Control "no-cache"
+
+	@errorPage path /404 /404/ /404.html
+	error @errorPage 404
+	file_server
+	handle_errors 404 {
+		import security
+		header Cache-Control "no-store"
+		header X-Robots-Tag "noindex, nofollow"
+		rewrite * /404.html
+		file_server
+	}
+}

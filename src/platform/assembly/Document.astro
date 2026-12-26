@@ -1,0 +1,42 @@
+---
+interface Props {
+  language: string;
+  title: string;
+  description: string;
+  indexable: boolean;
+  shareImage: string;
+  shareImageAlt: string;
+  skipLabel: string;
+}
+
+const { language, title, description, indexable, shareImage, shareImageAlt, skipLabel } = Astro.props;
+const canonical = Astro.site && indexable ? new URL(Astro.url.pathname, Astro.site) : undefined;
+---
+<!doctype html>
+<html lang={language}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {canonical ? (
+      <>
+        <link rel="canonical" href={canonical} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={new URL(shareImage, canonical)} />
+        <meta property="og:image:alt" content={shareImageAlt} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    ) : <meta name="robots" content="noindex, nofollow" />}
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">{skipLabel}</a>
+    <slot name="header" />
+    <main id="content" tabindex="-1"><slot /></main>
+    <slot name="footer" />
+  </body>
+</html>

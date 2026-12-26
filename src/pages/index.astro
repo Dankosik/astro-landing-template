@@ -1,0 +1,26 @@
+---
+import Layout from '../site/Layout.astro';
+---
+<Layout title="High Pass" description="Download a free 2:3 mountain print from Terrain Press. A vermilion sun sets above layers of blue peaks.">
+  <div class="grid items-center gap-10 py-10 md:grid-cols-[1.1fr_1fr] md:gap-16 md:py-14">
+    <div>
+      <p class="flex items-center gap-3 font-mono text-xs font-medium uppercase tracking-[0.16em]">
+        <span class="size-3 rounded-full bg-sun"></span>Landscape series / 01
+      </p>
+      <h1 class="mt-6 text-[clamp(3.5rem,1rem+7vw,8rem)] leading-[0.98] font-semibold tracking-[-0.06em]">High Pass</h1>
+      <p class="mt-6 max-w-sm text-lg leading-relaxed text-pretty text-muted md:text-xl">
+        A free mountain print in ink blue and vermilion, ready for your wall.
+      </p>
+      <a href="/high-pass.svg" download="high-pass.svg" class="mt-9 inline-flex items-center gap-5 rounded-full bg-ink px-7 py-4 font-medium text-white hover:bg-slate-700">
+        Download print
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M10 2v11m-5-5 5 5 5-5M3 14v4h14v-4" />
+        </svg>
+      </a>
+      <p class="mt-4 text-sm text-muted">Vector SVG · 2:3 portrait · Personal use</p>
+    </div>
+    <figure class="mx-auto w-full max-w-[26rem] bg-white p-4 shadow-[0_12px_36px_-10px_#1e322d45,0_1px_3px_#172a2c20]">
+      <img src="/high-pass.svg" alt="A bright orange sun setting behind snowy blue peaks above a winding river." width="800" height="1200" fetchpriority="high" />
+    </figure>
+  </div>
+</Layout>

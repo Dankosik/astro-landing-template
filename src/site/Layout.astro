@@ -1,0 +1,36 @@
+---
+import Document from '../platform/assembly/Document.astro';
+import { isIndexable } from './indexing';
+import './theme.css';
+
+interface Props {
+  title: string;
+  description: string;
+  error?: boolean;
+}
+
+const { title, description, error } = Astro.props;
+---
+<Document
+  language="en"
+  title={`${title} · Terrain Press`}
+  description={description}
+  indexable={!error && isIndexable(Astro.url.pathname)}
+  shareImage="/high-pass.png"
+  shareImageAlt="A vermilion sun above layers of blue mountain peaks"
+  skipLabel="Skip to content"
+>
+  <link slot="head" rel="icon" href="/mark.svg" type="image/svg+xml" />
+  <header slot="header" class="flex items-center justify-between border-b border-line py-6">
+    <a href="/" class="flex items-center gap-2 text-xl font-bold tracking-tight">
+      <img src="/mark.svg" alt="" width="34" height="32" />
+      Terrain Press
+    </a>
+    <a class="text-sm font-medium underline-offset-4 hover:underline" href="/printing/">Print guide ↗</a>
+  </header>
+  <slot />
+  <footer slot="footer" class="flex justify-between gap-4 border-t border-line py-5 text-sm text-muted">
+    <span>© Terrain Press</span>
+    <a href="/privacy/" class="underline-offset-4 hover:underline">Privacy</a>
+  </footer>
+</Document>

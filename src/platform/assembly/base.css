@@ -1,0 +1,19 @@
+@layer base {
+  :where(:focus-visible) {
+    outline: 3px solid var(--color-focus, currentColor);
+    outline-offset: 4px;
+  }
+
+  :where(.skip-link) {
+    position: fixed;
+    inset: 1rem auto auto 1rem;
+    z-index: 1;
+    padding: 0.75rem;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  :where(.skip-link:not(:focus)) {
+    transform: translateY(calc(-100% - 2rem));
+  }
+}

@@ -1,0 +1,56 @@
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/dm-sans";
+@import "../platform/assembly/base.css";
+
+@source "../pages";
+@source "../platform/assembly";
+@source "./";
+
+@theme {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --color-paper: #f7f6f1;
+  --color-ink: #132d37;
+  --color-line: #c9cfc9;
+  --color-muted: #526269;
+  --color-focus: #b13718;
+  --color-sun: #f75325;
+}
+
+@layer base {
+  body {
+    display: flex;
+    flex-direction: column;
+    width: min(88%, 74rem);
+    margin-inline: auto;
+    min-height: 100svh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+
+  main {
+    flex: 1;
+    display: grid;
+    align-content: center;
+  }
+}
+
+@layer components {
+  .article {
+    max-width: 40rem;
+    padding-block: 4rem;
+    line-height: 1.65;
+    font-size: 1.125rem;
+  }
+
+  .article h1 {
+    font-size: clamp(2.5rem, 1rem + 5vw, 4.5rem);
+    letter-spacing: -0.06em;
+    line-height: 1;
+    font-weight: 600;
+    margin-bottom: 2rem;
+  }
+
+  .article p + p { margin-top: 1rem; }
+  .article a { text-decoration: underline; text-underline-offset: 0.2em; }
+}
