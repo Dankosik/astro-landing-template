@@ -6,10 +6,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test as base, expect, type Page } from '@playwright/test';
 import { startCollector } from './collector.ts';
+import { modulePath } from './modules.ts';
 import { startReceiver } from './receiver.ts';
 import { exampleServers, productServer } from './servers';
 
 const live = productServer('integrated', 'production');
+const adapterPath = modulePath(live.root, 'src/platform/measurement/plausible-event.ts');
 const preview = productServer('integrated', 'preview');
 const campaign = { utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'spring' };
 const entry = `/?${new URLSearchParams(campaign)}`;
@@ -84,7 +86,7 @@ test('German validation, new acceptance and replay of a counted enquiry', async 
   await page.locator('nav a[lang="de-DE"]').click();
   await expect(page).toHaveURL(`${live.origin}/de/anfrage/`);
   await expect(page.locator('#marketing')).toBeChecked();
-  const adapter = page.waitForResponse(/plausible-event.*\.js$/);
+  const adapter = page.waitForResponse(adapterPath);
   await page.locator('#analytics').check();
   await (await adapter).finished();
   const status = page.locator('#contact [role=status]');
@@ -140,7 +142,7 @@ for (const state of ['unchanged', 'withdrawn', 'expired']) {
     await page.goto(entry);
     await page.locator('#accept-all').click();
     if (state === 'expired') await page.clock.install();
-    const adapter = page.waitForResponse(/plausible-event.*\.js$/);
+    const adapter = page.waitForResponse(adapterPath);
     await page.goto('/de/anfrage/');
     await (await adapter).finished();
     if (state === 'expired') await page.clock.fastForward('29:00');
@@ -215,7 +217,7 @@ test('a failed intent key leaves the enquiry editable until the visitor retries'
 test('withdrawing marketing, then analytics, preserves the base action', async ({ page, db, collector }) => {
   await page.goto(entry);
   await page.locator('#accept-all').click();
-  const adapter = page.waitForResponse(/plausible-event.*\.js$/);
+  const adapter = page.waitForResponse(adapterPath);
   await page.goto('/de/anfrage/');
   await (await adapter).finished();
   expect(await page.evaluate(() => sessionStorage.getItem('campaign'))).toBeTruthy();

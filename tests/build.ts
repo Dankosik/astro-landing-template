@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { examples, fixtureTime, modes, products } from './products.ts';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
@@ -21,6 +22,7 @@ for (const product of builds) {
     rmSync(root, { recursive: true, force: true });
     for (const path of [
       'astro.config.ts',
+      'tests/astro.check.ts',
       'tsconfig.json',
       '.oxlintrc.json',
       'package.json',
@@ -50,13 +52,18 @@ for (const product of builds) {
     execFileSync('oxlint', ['--no-ignore=vcs', ...lint], { cwd: root, stdio: 'inherit' });
   }
 
+  mkdirSync(root, { recursive: true });
   for (const mode of modes) {
     console.log(`Building ${name} (${mode})`);
-    execFileSync('astro', ['build', '--outDir', fixture ? mode : `${root}/${mode}`], {
+    const report = resolve(root, `${mode}.modules.json`);
+    rmSync(report, { force: true });
+    const outDir = fixture ? mode : `${root}/${mode}`;
+    execFileSync('astro', ['build', '--config', 'tests/astro.check.ts', '--outDir', outDir], {
       cwd: fixture ? root : '.',
       stdio: 'inherit',
       env: {
         ...env,
+        MODULE_REPORT: report,
         SITE_ENV: mode,
         SITE_ORIGIN: mode === 'production' ? 'https://landing.example' : '',
         PUBLIC_ACTION: product.form?.[mode] ?? '',

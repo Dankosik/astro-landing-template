@@ -6,6 +6,7 @@ function testForm(port: number) {
   return {
     path: '/contact/',
     enhanced: true,
+    entry: 'src/pages/contact.astro',
     preview: `http://127.0.0.1:${port}/s/test`,
     production: `http://127.0.0.1:${port + 1}/s/test`,
   };
@@ -21,7 +22,10 @@ interface Product {
   root: string;
   form?: ReturnType<typeof testForm> & { additionalPaths?: string[] };
   dialogs?: string[];
+  dialogEntry?: string;
+  scripts?: Record<string, { entries: [string, ...string[]]; sources?: string[]; lazy?: string[] }>;
   consent?: string[];
+  attribution?: 'page' | 'tab';
   referrerPolicy?: 'no-referrer';
   collector?: number;
   receiver?: number;
@@ -44,13 +48,38 @@ export function expectations(product: Product, mode: Mode, path: string) {
   const action = formPaths(product).includes(path) ? product.form?.[mode] : undefined;
   const dialog = product.dialogs?.includes(path) ?? false;
   const controls = product.consent?.includes(path) ?? false;
-  const entries = [];
-  if (action && product.form?.enhanced) entries.push('form');
-  if (dialog) entries.push('dialog');
-  if (controls) entries.push('consent', 'privacy');
-  const imports = controls ? ['decisions', 'permissions'] : [];
-  const lazy = controls && product.collector ? ['event'] : [];
-  return { action, dialog, controls, entries, imports, lazy };
+  const scripts = product.scripts?.[path];
+  const entries = [...(scripts?.entries ?? [])];
+  const sources = [...(scripts?.sources ?? [])];
+  const lazy = [...(scripts?.lazy ?? [])];
+  if (action && product.form?.enhanced) {
+    entries.push(product.form.entry);
+    sources.push('src/platform/forms/enhance.ts', 'src/platform/forms/transport.ts');
+    sources.push(
+      product.receiver && mode === 'production'
+        ? 'src/platform/forms/first-party.ts'
+        : 'src/platform/forms/formcarry.ts',
+    );
+  }
+  if (dialog) {
+    entries.push(product.dialogEntry ?? 'src/site/Panel.astro');
+    sources.push('src/platform/dialog/enhance.ts');
+  }
+  if (controls) {
+    entries.push('src/site/Consent.astro', 'src/site/Privacy.astro');
+    sources.push(
+      'src/platform/consent/session.ts',
+      'src/platform/consent/decisions.ts',
+      'src/site/permissions.ts',
+    );
+    if (product.attribution)
+      sources.push('src/platform/attribution/campaign.ts', 'src/platform/attribution/tab.ts');
+    if (product.collector) {
+      sources.push('src/platform/measurement/plausible.ts');
+      lazy.push('src/platform/measurement/plausible-event.ts');
+    }
+  }
+  return { action, dialog, controls, entries, sources, lazy };
 }
 
 // The reference host grants local scripts and connect-src on every active POST page,
@@ -60,6 +89,7 @@ function scriptPaths(product: Product) {
   return [
     ...new Set([
       ...(product.dialogs ?? []),
+      ...Object.keys(product.scripts ?? {}),
       ...(product.consent ?? []).filter(path => !forms.includes(path)),
     ]),
   ];
@@ -85,9 +115,7 @@ export function hostEnv(product: Product, mode: Mode, origin: string) {
 
 // Each browser suite owns its recipients. Keep the public HTTPS canonical separate
 // from the loopback origin where a test browser can exercise production behavior.
-interface Options extends Pick<Product, 'collector' | 'receiver' | 'dialogs'> {
-  attribution?: 'page' | 'tab';
-}
+type Options = Pick<Product, 'collector' | 'receiver' | 'dialogs' | 'dialogEntry' | 'attribution'>;
 
 interface Example extends Options, Omit<Product, 'name'> {
   name: 'dialog' | 'consultancy' | 'campaign' | 'local' | 'analytics' | 'integrated';
@@ -96,7 +124,7 @@ interface Example extends Options, Omit<Product, 'name'> {
 const consultancyPages = ['/', '/de/'];
 
 function consultancy(name: Example['name'], port: number, options: Options = {}): Example {
-  const form = { ...testForm(port), additionalPaths: ['/de/anfrage/'] };
+  const form = { ...testForm(port), entry: 'src/site/Submission.astro', additionalPaths: ['/de/anfrage/'] };
   return {
     name,
     source: 'tests/fixtures/consultancy',
@@ -128,6 +156,7 @@ const variants: Example[] = [
     collector: 4471,
     receiver: 4480,
     dialogs: consultancyPages,
+    dialogEntry: 'src/site/Details.astro',
   }),
 ];
 

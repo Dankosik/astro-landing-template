@@ -1,7 +1,7 @@
 import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Response, test } from '@playwright/test';
-import { inspectModule } from './modules.ts';
+import { checkSources, moduleReport, verifyModule } from './modules.ts';
 import { expectations } from './products.ts';
 import { exampleServers, serverFor, servers } from './servers';
 
@@ -11,7 +11,7 @@ async function visit(page: Page, server: (typeof sites)[number], path: string, s
   const problems: string[] = [];
   const { origin, mode } = server;
   const url = new URL(path, origin).href;
-  const { action, entries, imports } = expectations(server, mode, path);
+  const { action, entries, sources, lazy } = expectations(server, mode, path);
   const scripts: Response[] = [];
   await page.route(
     target => target.origin !== origin,
@@ -58,8 +58,17 @@ async function visit(page: Page, server: (typeof sites)[number], path: string, s
     await expect(forms).toHaveJSProperty('action', action);
     await expect(forms).toHaveJSProperty('method', 'post');
   }
-  const loaded = await Promise.all(scripts.map(async response => inspectModule(await response.text()).role));
-  expect(loaded.sort(), `Loaded modules on ${url}`).toEqual([...entries, ...imports].sort());
+  const report = moduleReport(server.root);
+  const loaded = await Promise.all(
+    scripts.map(async response => {
+      const src = new URL(response.url()).pathname;
+      return verifyModule(report.get(src), src, await response.body());
+    }),
+  );
+  expect(loaded.flatMap(chunk => chunk.entry ?? []).sort(), `Loaded entries on ${url}`).toEqual(
+    entries.sort(),
+  );
+  checkSources(loaded, [...entries, ...sources], url, lazy.length > 0);
   return problems;
 }
 

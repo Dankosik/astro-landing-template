@@ -12,9 +12,23 @@ The automated target is the Chromium bundled with the locked Playwright version.
 
 ### Declare exceptional behavior
 
-Ordinary pages need no test entry. For a native POST, add `form: { ...contact, enhanced: false }` to the `site` entry in [tests/products.ts](../tests/products.ts). Use the [local actions](building-a-landing.md#add-one-managed-form) and omit the enhancement script. For a managed form with the local module, use `form: contact`. Override `path` for another directory and use `additionalPaths` for translations that post to the same destination. A [dialog](dialog.md#declare-the-pages) needs only its own list of routes.
+Ordinary pages need no test entry. For a native POST, add `form: { ...contact, enhanced: false }` to the `site` entry in [tests/products.ts](../tests/products.ts). Use the [local actions](building-a-landing.md#add-one-managed-form) and omit the enhancement script. For a managed form with the local module, use `form: contact`. Override `path` for another directory, `entry` if a file other than `src/pages/contact.astro` owns the script, and `additionalPaths` for translations that post to the same destination. For a [dialog](dialog.md#declare-the-pages), declare its routes and the component that owns the script.
 
-The [artifact checks](../tests/contracts.test.mjs) compare each page's submission target and module roles with the declaration. They follow static and lazy imports and reject unreferenced JavaScript. The [module checks](../tests/modules.ts) recognize the built-in behaviors by their browser APIs, selectors and imports. Review them when changing the controls or bundler. Chromium checks the actual form and loaded module responses before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Test actual submission, focus, consent and withdrawal in the corresponding product journey.
+For a product-specific local script, declare the source files expected on that route. For example, a guide might import a units helper on load and a plot on demand. Add this field to the product in the test settings.
+
+```ts
+scripts: {
+  '/guide/': {
+    entries: ['src/pages/guide.astro'],
+    sources: ['src/site/units.ts'],
+    lazy: ['src/site/plot.ts'],
+  },
+},
+```
+
+Use the file containing the processed script as its entry. Omit unused lists. Include transitive sources that contribute code in each phase. A module shared with the initial load belongs in `sources`. The test host grants local scripts on the declared directory and its explicit index. Configure [delivery](delivery.md#enable-a-managed-form) separately. Remove the declaration and host permission when retiring the script.
+
+The [check build](../tests/astro.check.ts) records entry files, contributing sources and byte digests beside each output directory, for example `.checks/production.modules.json`. The [artifact checks](../tests/contracts.test.mjs) verify the files, follow static and lazy imports and reject unreferenced JavaScript. Chromium verifies the actual responses against that same build before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Exercise the behavior itself, including activation and withdrawal, in the product journey.
 
 Keep product-specific assertions in a dedicated `tests/*.test.mjs` file. Import `products` and `modes` from `./products.ts`, select the relevant product, then compare its source under `product.source` with each build under `${product.root}/${mode}`. The [shared document checks](../tests/contracts.test.mjs) continue to run independently.
 

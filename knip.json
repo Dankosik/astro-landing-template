@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
+    "tests/astro.check.ts",
     "tests/fixtures/*/pages/**/*.{astro,js,ts}",
     "tests/fixtures/*/content.config.ts",
     "tests/fixtures/{options,integrated}/*.astro",

@@ -1,13 +1,15 @@
-import { globSync, readFileSync } from 'node:fs';
 import { test as base, expect, type Page } from '@playwright/test';
 import { startCollector } from './collector.ts';
+import { modulePath } from './modules.ts';
 import { startReceiver } from './receiver.ts';
 import { productServer } from './servers';
 
 const spring = { utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'spring' };
 const query = `?${new URLSearchParams(spring)}`;
 const fields = { email: 'reader@example.invalid', message: 'A & B — synthetic enquiry' };
-const adapter = /plausible-event.*\.js$/;
+const eventSource = 'src/platform/measurement/plausible-event.ts';
+const adapter = modulePath(productServer('analytics', 'production').root, eventSource);
+const previewAdapter = modulePath(productServer('analytics', 'preview').root, eventSource);
 type Receiver = Awaited<ReturnType<typeof startReceiver>>;
 type Collector = Awaited<ReturnType<typeof startCollector>>;
 
@@ -69,7 +71,7 @@ const test = base.extend<{
       );
       page.on('request', request => {
         const url = new URL(request.url());
-        if (adapter.test(url.pathname) || url.pathname === '/api/event') tracking.push(url.pathname);
+        if ([adapter, previewAdapter, '/api/event'].includes(url.pathname)) tracking.push(url.pathname);
       });
       await use(tracking);
       expect(unexpected).toEqual([]);
@@ -187,13 +189,10 @@ test('withdrawal clears the campaign even when the attribution module fails to l
 
   // Block the code that reads the campaign query, even if the bundler moves it into a shared chunk.
   const { root } = productServer('campaign', 'production');
-  const capture = globSync('_astro/*.js', { cwd: root }).find(file =>
-    readFileSync(`${root}/${file}`, 'utf8').includes('location.search'),
-  );
-  expect(capture).toBeDefined();
+  const capture = modulePath(root, 'src/platform/attribution/campaign.ts');
   let blocked = false;
   await page.route(
-    `**/${capture}`,
+    `**${capture}`,
     route => {
       blocked = true;
       return route.abort();
@@ -375,7 +374,10 @@ for (const product of ['campaign', 'analytics'] as const) {
 }
 
 async function grantAnalytics(page: Page) {
-  const activated = page.waitForEvent('requestfinished', request => adapter.test(request.url()));
+  const activated = page.waitForEvent(
+    'requestfinished',
+    request => new URL(request.url()).pathname === adapter,
+  );
   await page.getByRole('checkbox', { name: /Analytics/ }).press('Space');
   await activated;
 }
@@ -489,7 +491,10 @@ test.describe('measurement without attribution', () => {
     const requested = page.waitForRequest(adapter);
     await page.locator('#analytics').check();
     await requested;
-    const loaded = page.waitForEvent('requestfinished', request => adapter.test(request.url()));
+    const loaded = page.waitForEvent(
+      'requestfinished',
+      request => new URL(request.url()).pathname === adapter,
+    );
     await page.locator('#analytics').uncheck();
     pending.resolve();
     await loaded;

@@ -1,8 +1,37 @@
+import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-// Inspect the built-in behaviors independently of filenames, translations and hashes.
-// The product journeys still exercise the behavior behind each observed module.
-export function inspectModule(code: string) {
+interface Chunk {
+  url: string;
+  entry: string | null;
+  sources: string[];
+  digest: string;
+}
+
+export function moduleReport(build: string) {
+  const chunks = JSON.parse(readFileSync(`${build}.modules.json`, 'utf8')) as Chunk[];
+  return new Map(chunks.map(chunk => [chunk.url, chunk]));
+}
+
+export function modulePath(build: string, source: string) {
+  const chunks = [...moduleReport(build).values()].filter(chunk => chunk.sources.includes(source));
+  assert.equal(chunks.length, 1, `${build} expected one chunk containing ${source}`);
+  const [chunk] = chunks;
+  assert.ok(chunk);
+  return chunk.url;
+}
+
+export function verifyModule(chunk: Chunk | undefined, url: string, bytes: string | Buffer) {
+  assert.ok(chunk, `Unreported client module ${url}`);
+  assert.equal(hash('sha256', bytes), chunk.digest, `Module differs from build report: ${url}`);
+  return chunk;
+}
+
+// Follow the imports actually shipped. This also covers re-exports and rejects
+// computed targets, which a bundler's dependency list can omit.
+export function moduleImports(code: string) {
   const file = ts.createSourceFile('module.js', code, ts.ScriptTarget.Latest);
   const imports: string[] = [];
   const lazy: string[] = [];
@@ -22,16 +51,19 @@ export function inspectModule(code: string) {
     ts.forEachChild(node, visit);
   }
   visit(file);
-  function role() {
-    if (code.includes('showModal')) return 'dialog';
-    if (code.includes('AbortSignal.timeout') && code.includes('button[type="submit"]')) return 'form';
-    if (code.includes('#accept-all')) return 'consent';
-    if (imports.length === 1 && file.statements.length === 1) return 'privacy';
-    if (code.includes('sessionStorage')) return 'decisions';
-    if (code.includes('/api/event')) return 'event';
-    if (code.includes('utm_campaign') || (code.includes('AbortController') && lazy.length))
-      return 'permissions';
-    return 'unknown';
-  }
-  return { role: role(), imports, lazy };
+  return { imports, lazy };
+}
+
+// Compare the union of contributing sources, independent of chunk boundaries.
+export function checkSources(chunks: Chunk[], expected: string[], label: string, hasLazyImports = false) {
+  const actual = new Set(
+    chunks.flatMap(chunk => (chunk.entry ? [chunk.entry, ...chunk.sources] : chunk.sources)),
+  );
+  // Vite may add its virtual preload helper to a dynamic import.
+  if (hasLazyImports) actual.delete('\0vite/preload-helper.js');
+  assert.deepEqual(
+    [...actual].sort(),
+    [...new Set(expected)].sort(),
+    `${label} expected sources [${expected}], found [${[...actual]}]`,
+  );
 }

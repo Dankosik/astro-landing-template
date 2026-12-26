@@ -32,7 +32,7 @@ Own the styling in the product. Give long notes room to scroll, allow text to wr
 
 ## Declare the pages
 
-In [tests/products.ts](../tests/products.ts), update the existing `site` entry. List only directory paths that render dialogs. The local checks use this list to verify the build and set permissions on the test servers. An undeclared dialog fails the [document checks](../tests/contracts.test.mjs) with “unexpected dialog markup” on a static page.
+In [tests/products.ts](../tests/products.ts), update the existing `site` entry. List only directory paths that render dialogs. The local checks use this list to verify the build and set permissions on the test servers. The default script owner is `src/site/Panel.astro`. If you place the script in another file, set `dialogEntry` to that file, for example `dialogEntry: 'src/pages/index.astro'`. An undeclared dialog fails the [document checks](../tests/contracts.test.mjs) with “unexpected dialog markup” on a static page.
 
 ```ts
 { name: 'site', source: 'src', root: '.checks', dialogs: ['/'] },
