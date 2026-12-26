@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { contact } from './products.mjs';
+import { fixtureForm } from './products.mjs';
 import { startReceiver } from './receiver.mjs';
 import { formServer, unconfigured } from './servers';
 
@@ -15,7 +15,7 @@ const test = base.extend<{ live: Receiver; sandbox: Receiver }>({
   live: async ({ page }, use) => {
     const receiver = await startReceiver({
       origin: production,
-      port: Number(new URL(contact.production).port),
+      port: Number(new URL(fixtureForm.production).port),
     });
     try {
       const external: string[] = [];
@@ -33,7 +33,10 @@ const test = base.extend<{ live: Receiver; sandbox: Receiver }>({
     }
   },
   sandbox: async ({ live }, use) => {
-    const receiver = await startReceiver({ origin: preview, port: Number(new URL(contact.preview).port) });
+    const receiver = await startReceiver({
+      origin: preview,
+      port: Number(new URL(fixtureForm.preview).port),
+    });
     try {
       expect(receiver.action).not.toBe(live.action);
       await use(receiver);
@@ -46,7 +49,7 @@ const test = base.extend<{ live: Receiver; sandbox: Receiver }>({
 test.use({ viewport: { width: 390, height: 850 } });
 
 async function fill(page: Page, origin = production) {
-  await page.goto(origin + contact.path);
+  await page.goto(origin + fixtureForm.path);
   await page.locator('#email').fill(email);
   await page.locator('#message').fill(message);
   return page.getByRole('button', { name: 'Send request' });
@@ -117,7 +120,7 @@ for (const scripts of ['off', 'blocked', 'on']) {
           await expect(page.getByRole('heading', { name: heading })).toBeVisible();
           if (mode === 'rejected') await expect(page.locator('body')).toContainText('Go back');
           await page.goBack();
-          await expect(page).toHaveURL(production + contact.path);
+          await expect(page).toHaveURL(production + fixtureForm.path);
           await expect(button).toBeEnabled();
         }
         checkPost(live, production, enhanced, Number(mode === 'accepted' || lost));
@@ -144,7 +147,7 @@ for (const scripts of ['off', 'blocked', 'on']) {
         if (origin === preview)
           await page
             .locator('form')
-            .evaluate((form, url) => form.setAttribute('action', url), contact.production);
+            .evaluate((form, url) => form.setAttribute('action', url), fixtureForm.production);
         const directive = origin === preview && enhanced ? 'connect-src' : 'form-action';
         const violation = page.waitForEvent('console', {
           predicate: msg => msg.text().includes(directive),
@@ -152,8 +155,8 @@ for (const scripts of ['off', 'blocked', 'on']) {
         });
         await button.focus();
         await page.keyboard.press('Enter');
-        expect((await violation).text()).toContain(contact.production);
-        expect(page.url()).toBe(origin + contact.path);
+        expect((await violation).text()).toContain(fixtureForm.production);
+        expect(page.url()).toBe(origin + fixtureForm.path);
         expect(live.observed).toBe(0);
         expect(sandbox.observed).toBe(0);
       });
@@ -169,7 +172,7 @@ test.describe('native constraints', () => {
     await page.goto(production);
     expect(requests).not.toContain('script');
     await page.getByRole('link', { name: 'Request a quote' }).press('Enter');
-    await expect(page).toHaveURL(production + contact.path);
+    await expect(page).toHaveURL(production + fixtureForm.path);
     await page.getByRole('button').press('Enter');
     await expect(page.locator('#email')).toBeFocused();
     expect(live.observed).toBe(0);
