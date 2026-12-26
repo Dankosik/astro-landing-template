@@ -23,7 +23,7 @@ Call [attribution](../src/platform/attribution/campaign.ts) once on entry and ev
 
 The first marketing grant on a fresh navigation can capture the current query. Denied visits are never queued. Mode `page` keeps values in memory until navigation. Mode `tab` keeps the first valid set and its deadline in `sessionStorage.campaign`, without extending the deadline on reload or replacing it on a later campaign. Set `lifetime` in milliseconds, here `30 * 60_000`. History traversal and reload never recapture old URLs. Withdrawal clears the set. Expiry is checked on a timer and on use, since inactive pages can suspend timers. Storage failures leave the base form usable.
 
-The returned `extraFields(action)` rechecks marketing consent, expiry, allowed values and the exact destination at submission. It changes no links or HTML fields. A native POST or an unavailable enhancement sends the base controls alone.
+The returned `extraFields(action)` rechecks marketing consent, expiry, allowed values and the exact destination at submission. It changes no links or HTML fields. A native POST or an unavailable enhancement sends the base controls alone. Keep attribution separate from the visitor's controls. The [first-party receiver](receiver.md#outcomes-and-retries) can recover an uncertain submission after withdrawal or expiry without resending the old campaign. Withdrawal stops future forwarding. It does not erase previously accepted records.
 
 ## Verify and remove
 

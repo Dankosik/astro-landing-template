@@ -162,9 +162,22 @@ test('concurrent retries converge, conflicts reveal nothing and expiry allows a 
     f.operator('list').map(row => row.payload),
     [attributed],
   );
-  const reordered = await f.post({ ...campaign, ...payload, lang: 'de' });
-  assert.deepEqual(await reordered.json(), { status: 'accepted', reference, replayed: true });
-  for (const changed of [payload, { ...attributed, message: 'changed' }]) {
+  for (const retry of [
+    { ...campaign, ...payload, lang: 'de' },
+    payload,
+    { ...attributed, utm_campaign: 'summer' },
+  ]) {
+    const res = await f.post(retry);
+    assert.deepEqual(await res.json(), { status: 'accepted', reference, replayed: true });
+  }
+  assert.deepEqual(
+    f.operator('list').map(row => row.payload),
+    [attributed],
+  );
+  for (const changed of [
+    { ...payload, email: 'different@example.org' },
+    { ...attributed, message: 'changed' },
+  ]) {
     const res = await f.post(changed);
     assert.equal(res.status, 409);
     assert.deepEqual(await res.json(), { status: 'rejected', fields: [] });
@@ -214,7 +227,7 @@ test('failure after insert rolls back, a lost reply after commit survives abrupt
   assert.equal(records.length, 1);
   const [{ reference }] = records;
   assert.deepEqual(records[0].payload, payload);
-  const replay = await f.post();
+  const replay = await f.post({ ...payload, ...campaign });
   assert.equal(replay.status, 200);
   assert.deepEqual(await replay.json(), { status: 'accepted', reference, replayed: true });
   assert.deepEqual(f.operator('list', reference), records);

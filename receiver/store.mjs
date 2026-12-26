@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sameEnquiry } from './enquiry.mjs';
 
 const retention = 30 * 24 * 60 * 60 * 1000;
 
@@ -30,14 +31,13 @@ export function purge(db) {
 
 // One database per product and form. Both languages share the same operation.
 export function save(db, intent, payload) {
-  const encoded = JSON.stringify(payload);
   db.exec('BEGIN IMMEDIATE');
   try {
     const now = Date.now();
     const prior = intent && db.prepare('SELECT * FROM enquiries WHERE intent = ?').get(intent);
     if (prior && prior.acceptedAt > now - retention) {
       db.exec('COMMIT');
-      if (prior.payload !== encoded) return null;
+      if (!sameEnquiry(JSON.parse(prior.payload), payload)) return null;
       return { status: 'accepted', reference: prior.reference, replayed: true };
     }
 
@@ -48,7 +48,7 @@ export function save(db, intent, payload) {
       reference,
       now,
       intent,
-      encoded,
+      JSON.stringify(payload),
     );
     db.exec('COMMIT');
     return { status: 'accepted', reference, replayed: false };

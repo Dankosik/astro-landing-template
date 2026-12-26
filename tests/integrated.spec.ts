@@ -73,11 +73,7 @@ async function submit(page: Page, message = enquiry.message) {
   await page.keyboard.press('Enter');
 }
 
-test('German validation, new acceptance, counted replay and reply lost after commit', async ({
-  page,
-  db,
-  collector,
-}) => {
+test('German validation, new acceptance and replay of a counted enquiry', async ({ page, db, collector }) => {
   await page.goto(entry);
   await page.locator('[data-dialog]').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -136,31 +132,58 @@ test('German validation, new acceptance, counted replay and reply lost after com
   expect(await (await replay).json()).toEqual({ ...first, replayed: true });
   await expect(status).toContainText(first.reference);
   expect(records(db)).toHaveLength(1);
-
-  await page.route(
-    '**/enquiries',
-    async route => {
-      // Playwright reissues this POST outside Chromium. Preserve its Fetch Metadata.
-      const committed = await route.fetch({
-        headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
-      });
-      expect(committed.status()).toBe(200);
-      expect(await committed.json()).toHaveProperty('replayed', false);
-      await route.abort();
-    },
-    { times: 1 },
-  );
-  await submit(page, 'Second enquiry');
-  await expect(status).toContainText('nicht bestätigen');
-  await expect(page.locator('#message')).toHaveValue('Second enquiry');
-  expect(records(db)).toHaveLength(2);
-  const recovered = page.waitForResponse('**/enquiries');
-  await page.locator('#contact button').click();
-  expect(await (await recovered).json()).toHaveProperty('replayed', true);
-  await expect(status).toContainText('angenommen');
-  expect(records(db)).toHaveLength(2);
   expect(collector.requests).toHaveLength(1);
 });
+
+for (const state of ['unchanged', 'withdrawn', 'expired']) {
+  test(`retry after a lost reply when attribution is ${state}`, async ({ page, db, collector }) => {
+    await page.goto(entry);
+    await page.locator('#accept-all').click();
+    if (state === 'expired') await page.clock.install();
+    const adapter = page.waitForResponse(/plausible-event.*\.js$/);
+    await page.goto('/de/anfrage/');
+    await (await adapter).finished();
+    if (state === 'expired') await page.clock.fastForward('29:00');
+
+    await page.route(
+      '**/enquiries',
+      async route => {
+        // Playwright reissues this POST outside Chromium. Preserve its Fetch Metadata.
+        const committed = await route.fetch({
+          headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
+        });
+        expect(committed.status()).toBe(200);
+        expect(await committed.json()).toHaveProperty('replayed', false);
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await submit(page);
+    const status = page.locator('#contact [role=status]');
+    await expect(status).toContainText('nicht bestätigen');
+    await expect(page.locator('#message')).toHaveValue(enquiry.message);
+    expect(records(db)).toEqual([{ ...enquiry, ...campaign }]);
+    const original = db.prepare('SELECT reference, intent FROM enquiries').get();
+
+    if (state === 'withdrawn') await page.locator('#marketing').uncheck();
+    if (state === 'expired') await page.clock.fastForward('01:01');
+    const recovered = page.waitForResponse('**/enquiries');
+    await page.locator('#contact button').click();
+    const response = await recovered;
+    expect(Object.fromEntries(new URLSearchParams(response.request().postData() ?? ''))).toEqual(
+      state === 'unchanged' ? { ...enquiry, ...campaign } : enquiry,
+    );
+    expect(await response.request().headerValue('idempotency-key')).toBe(original?.intent);
+    expect(await response.json()).toEqual({
+      status: 'accepted',
+      reference: original?.reference,
+      replayed: true,
+    });
+    await expect(status).toContainText('angenommen');
+    expect(records(db)).toEqual([{ ...enquiry, ...campaign }]);
+    expect(collector.requests).toHaveLength(0);
+  });
+}
 
 test('a failed intent key leaves the enquiry editable until the visitor retries', async ({ page, db }) => {
   const errors: Error[] = [];

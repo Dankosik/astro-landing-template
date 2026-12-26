@@ -25,7 +25,8 @@ async function setup(t) {
   const submit = firstParty();
   return {
     receiver,
-    send: (values = fields, destination = action) => submit(destination, values, AbortSignal.timeout(5000)),
+    send: (values = fields, destination = action, attribution) =>
+      submit(destination, values, AbortSignal.timeout(5000), attribution),
     action,
   };
 }
@@ -50,14 +51,29 @@ test('only an unresolved submission reuses its key, regardless of field order', 
   assert.notEqual(receiver.requests[2].headers['idempotency-key'], key);
 });
 
-test('a change in controls, approved extras or destination creates a fresh intent', async t => {
+test('an uncertain retry keeps its key but sends only current attribution', async t => {
   const { receiver, send, action } = await setup(t);
   receiver.status = 503;
-  const attributed = { ...fields, utm_source: 'newsletter' };
-  await send(attributed);
+  const campaign = { utm_source: 'newsletter' };
+  await send(fields, action, campaign);
   await send();
-  await send({ ...fields, message: 'A different request' });
-  await send({ ...fields, message: 'A different request' }, `${action}/other`);
+  await send(fields, action, campaign);
+  assert.equal(new Set(receiver.requests.map(({ headers }) => headers['idempotency-key'])).size, 1);
+  assert.deepEqual(
+    receiver.requests.map(({ body }) => Object.fromEntries(new URLSearchParams(body))),
+    [{ ...fields, ...campaign }, fields, { ...fields, ...campaign }],
+  );
+});
+
+test('changing either control or the destination creates a fresh intent', async t => {
+  const { receiver, send, action } = await setup(t);
+  receiver.status = 503;
+  const edited = { ...fields, message: 'A different request' };
+  const corrected = { ...edited, email: 'alex@example.org' };
+  await send();
+  await send(edited);
+  await send(corrected);
+  await send(corrected, `${action}/other`);
   assert.equal(new Set(receiver.requests.map(({ headers }) => headers['idempotency-key'])).size, 4);
 });
 
