@@ -1,4 +1,4 @@
-import type { Submit } from './transport';
+import type { Outcome, Submit } from './transport';
 
 export interface Messages {
   fields: Record<string, string>;
@@ -13,7 +13,7 @@ export interface Messages {
 interface Options {
   submit: Submit | undefined;
   extraFields?: ((action: string) => Record<string, string>) | undefined;
-  onAccepted?: (() => void) | undefined;
+  onAccepted?: (() => void | Promise<void>) | undefined;
 }
 
 export function enhanceForm(
@@ -48,7 +48,46 @@ export function enhanceForm(
     return { name, input, error, message, clearError };
   });
 
-  form.addEventListener('submit', async event => {
+  const send = async () => {
+    const action = form.action;
+    const values = Object.fromEntries(fields.map(({ name, input }) => [name, input.value]));
+    return submit(action, { ...extraFields?.(action), ...values }, AbortSignal.timeout(10_000));
+  };
+
+  const showRejection = (result: Extract<Outcome, { status: 'rejected' }>) => {
+    status.textContent = result.fields.length || result.generic ? messages.rejected : messages.rateLimited;
+    const invalid = fields.filter(({ name }) => result.fields.includes(name));
+    for (const { input, error, message } of invalid) {
+      input.setAttribute('aria-invalid', 'true');
+      error.textContent = message;
+    }
+    invalid[0]?.input.focus();
+  };
+
+  const finish = (result: Outcome) => {
+    button.removeAttribute('aria-disabled');
+    for (const { input } of fields) input.readOnly = false;
+    status.dataset.state = result.status;
+    switch (result.status) {
+      case 'rejected':
+        showRejection(result);
+        break;
+      case 'uncertain':
+        status.textContent = messages.uncertain;
+        break;
+      case 'accepted':
+        form.reset();
+        status.textContent = messages.accepted;
+        if (result.reference && messages.reference) {
+          status.textContent += ` ${messages.reference} ${result.reference}`;
+        }
+        break;
+    }
+    if (document.activeElement === button) status.scrollIntoView({ block: 'nearest' });
+    if (result.status === 'accepted' && !result.replayed) return onAccepted?.();
+  };
+
+  form.addEventListener('submit', event => {
     event.preventDefault();
     if (status.dataset.state === 'pending') return;
 
@@ -59,33 +98,9 @@ export function enhanceForm(
       clearError();
       input.readOnly = true;
     }
-
-    const action = form.action;
-    const values = Object.fromEntries(fields.map(({ name, input }) => [name, input.value]));
-    const result = await submit(action, { ...extraFields?.(action), ...values }, AbortSignal.timeout(10_000));
-
-    button.removeAttribute('aria-disabled');
-    for (const { input } of fields) input.readOnly = false;
-    status.dataset.state = result.status;
-    if (result.status === 'rejected') {
-      status.textContent = result.fields.length || result.generic ? messages.rejected : messages.rateLimited;
-      const invalid = fields.filter(({ name }) => result.fields.includes(name));
-      for (const { input, error, message } of invalid) {
-        input.setAttribute('aria-invalid', 'true');
-        error.textContent = message;
-      }
-      invalid[0]?.input.focus();
-    } else {
-      status.textContent = messages[result.status];
-      if (result.status === 'accepted') {
-        form.reset();
-        if (result.reference && messages.reference) {
-          status.textContent += ` ${messages.reference} ${result.reference}`;
-        }
-      }
-    }
-    if (document.activeElement === button) status.scrollIntoView({ block: 'nearest' });
-    // Keep observers outside the submission and never report a recovered acceptance twice.
-    if (result.status === 'accepted' && !result.replayed) onAccepted?.();
+    // Only submission failures are uncertain. An observer cannot undo a confirmed acceptance.
+    send()
+      .then(finish, () => finish({ status: 'uncertain' }))
+      .catch(reportError);
   });
 }

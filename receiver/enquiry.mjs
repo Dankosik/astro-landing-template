@@ -9,12 +9,16 @@ const campaign = {
 const emailAddress =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-export function validate(data) {
+function validControls(data) {
   const names = new Set(['email', 'message', 'lang', ...Object.keys(campaign)]);
   for (const [name, value] of data) {
-    if (!names.delete(name) || value.includes('\0') || value.includes('\ufffd')) return { fields: [] };
+    if (!names.delete(name) || value.includes('\0') || value.includes('\ufffd')) return false;
   }
-  if (data.has('lang') && !['en', 'de'].includes(data.get('lang'))) return { fields: [] };
+  return !data.has('lang') || ['en', 'de'].includes(data.get('lang'));
+}
+
+export function validate(data) {
+  if (!validControls(data)) return { fields: [] };
   const email = data.get('email') ?? '';
   const message = (data.get('message') ?? '').replaceAll('\r\n', '\n');
   const fields = [];

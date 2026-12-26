@@ -34,7 +34,11 @@ CI rejects focused Playwright tests. It keeps traces of failed browser tests for
 
 Run `pnpm check:source` for a read-only pass. Biome checks JavaScript, TypeScript, CSS (including Tailwind directives), JSON and Astro markup. Prettier with its Astro plugin formats `.astro` files, including their frontmatter. Use `pnpm format` or `just format` to rewrite formatting and organize imports, then review the diff. Biome's full Astro parser is experimental. When upgrading, check the fixture pages and confirm a second formatting pass makes no changes.
 
-Oxlint uses TypeScript information to report unhandled promises in `.ts` files. For example, await Playwright navigation before interacting with the next page. If a promise must start before an action, save it and await it after the action.
+Biome also checks import cycles, Astro directives, accessible controls, event handling and Playwright usage. Review the selected experimental rules in [biome.json](../../biome.json) when upgrading. Two local exceptions document escaped JSON-LD and the fixed observation window in the performance test.
+
+[Oxlint](../../.oxlintrc.json) checks promise handling in TypeScript and the Node receiver. Handle rejections in event listeners and HTTP callbacks. Keep external data as `unknown` until it has been checked. The stricter checks for unsafe uses of `any` run on the site, configs and test helpers at the root, and on each replacement's `src/site` after assembly, where its platform imports resolve.
+
+For a focused review of complex functions run `pnpm exec biome lint --only=noExcessiveCognitiveComplexity src receiver tests`. Use the findings to review control flow and preserve the behavior covered by tests. This advisory check is outside CI.
 
 Knip follows package commands, Astro routes and configuration, Playwright and Node tests. Fixture pages are additional entry points. Their relative `../platform/*` imports map to the shared source because the fixture build copies the platform beside each product. Caddy is an external binary pinned in `.tool-versions`, so Knip skips that binary when checking package declarations.
 

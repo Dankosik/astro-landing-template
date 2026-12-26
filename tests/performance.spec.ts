@@ -45,7 +45,7 @@ for (const { name, origin, dialogs } of servers.filter(server => server.mode ===
       const requests: Request[] = [];
       page.on('requestfinished', request => requests.push(request));
       await coldLoad(page, origin);
-      // Fixed observation window after load, font readiness and the first paint candidate.
+      // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: Fixed observation window after load, font readiness and the first paint candidate.
       await page.waitForTimeout(500);
       const paint = await page.evaluate(() => window.loadSample);
       const bytes: Record<string, number> = { document: 0, stylesheet: 0, script: 0, font: 0, image: 0 };

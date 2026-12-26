@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import { test } from 'node:test';
 import { submitForm } from '../src/platform/forms/formcarry.ts';
 import { startReceiver } from './receiver.ts';
@@ -13,6 +15,26 @@ async function setup(t, mode) {
   receiver.mode = mode;
   return receiver;
 }
+
+test('an interrupted body is never counted and the receiver can serve the next request', async t => {
+  const receiver = await setup(t, 'accepted');
+  const { hostname, port, pathname } = new URL(receiver.action);
+  const socket = createConnection(Number(port), hostname);
+  try {
+    socket.write(
+      `POST ${pathname} HTTP/1.1\r\nHost: ${hostname}\r\nExpect: 100-continue\r\nContent-Length: 100\r\n\r\n`,
+    );
+    const [response] = await once(socket, 'data', { signal: AbortSignal.timeout(5000) });
+    assert.match(response.toString(), /^HTTP\/1\.1 100 Continue/);
+  } finally {
+    socket.destroy();
+  }
+  assert.deepEqual(await submitForm(receiver.action, fields, AbortSignal.timeout(5000)), {
+    status: 'accepted',
+  });
+  assert.equal(receiver.observed, 1);
+  assert.equal(receiver.accepted, 1);
+});
 
 test('the delayed receiver sends headers before releasing the acknowledgement', async t => {
   const receiver = await setup(t, 'delayed');

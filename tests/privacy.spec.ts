@@ -110,7 +110,7 @@ function checkBody(receiver: Receiver, expected = fields, count = 1) {
 }
 
 function campaign(page: Page) {
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem('campaign') ?? 'null'));
+  return page.evaluate((): unknown => JSON.parse(sessionStorage.getItem('campaign') ?? 'null'));
 }
 
 test('first touch survives navigation, a second campaign and reload without analytics', async ({
@@ -121,7 +121,7 @@ test('first touch survives navigation, a second campaign and reload without anal
   await page.goto(`/${query}&gclid=discard&other=ignored`);
   expect(await campaign(page)).toBeNull();
   await page.locator('#marketing').press('Space');
-  expect((await campaign(page)).fields).toEqual(spring);
+  expect(await campaign(page)).toHaveProperty('fields', spring);
   await expect(page.locator('a[href*="?"]')).toHaveCount(0);
   await enquire(page);
   await page.goto(`/contact/${query.replace('spring', 'summer')}`);
@@ -155,7 +155,7 @@ test('a fresh grant after withdrawal does not recover the old campaign on Back',
   await page.goto(`/${query}`);
   await page.locator('#marketing').check();
   await enquire(page);
-  expect((await campaign(page)).fields).toEqual(spring);
+  expect(await campaign(page)).toHaveProperty('fields', spring);
   await page.locator('#marketing').uncheck();
   expect(await campaign(page)).toBeNull();
   await submit(page);
@@ -201,10 +201,28 @@ test('ambiguous, malformed, unapproved and excessive inputs never reach storage 
   }
 });
 
+test('a malformed stored campaign is dropped without losing the enquiry', async ({ page, live }) => {
+  await page.goto(`/contact/${query}`);
+  await page.locator('#marketing').check();
+  expect(await campaign(page)).toHaveProperty('fields', spring);
+  await page.evaluate(values => {
+    sessionStorage.setItem(
+      'campaign',
+      JSON.stringify({
+        fields: { ...values, utm_campaign: ['spring'] },
+        expires: Date.now() + 60_000,
+      }),
+    );
+  }, spring);
+  await submit(page);
+  checkBody(live);
+  expect(await campaign(page)).toBeNull();
+});
+
 test('changing the configured action before submit strips attribution', async ({ page, live }) => {
   await page.goto(`/contact/${query}`);
   await page.locator('#marketing').check();
-  expect((await campaign(page)).fields).toEqual(spring);
+  expect(await campaign(page)).toHaveProperty('fields', spring);
   const action = `${live.action}?other`;
   await page.locator('#contact').evaluate((form, url) => form.setAttribute('action', url), action);
   const request = page.waitForRequest(action);
@@ -337,7 +355,9 @@ test.describe('measurement without attribution', () => {
     ]);
     await page.getByRole('button', { name: 'Refuse all' }).press('Enter');
     await page.reload();
-    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('consent') ?? 'null'))).toEqual({
+    expect(
+      await page.evaluate((): unknown => JSON.parse(sessionStorage.getItem('consent') ?? 'null')),
+    ).toEqual({
       analytics: false,
       marketing: false,
     });
@@ -380,7 +400,7 @@ test.describe('measurement without attribution', () => {
     checkBody(live, fields, 3);
     const domain = 'consultancy.example';
     expect(
-      collector.requests.map(({ method, url, headers, body }) => {
+      collector.requests.map(({ method, url, headers, body }): unknown => {
         expect(method).toBe('POST');
         expect(url).toBe('/api/event');
         expect(headers['content-type']).toBe('application/json');
