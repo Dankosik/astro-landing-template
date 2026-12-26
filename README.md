@@ -21,17 +21,25 @@ The sample is a small print studio offering a downloadable poster. [Replace it i
 
 ## Verify and build
 
-Run `pnpm check:quick` during development. It checks source, root types, import boundaries and the local form receiver without building the sites or starting Caddy. Before shipping, run the full checks below.
+Run `pnpm check:quick` for source feedback without a build. To verify the current site, put Caddy on your PATH, install Chromium once and run the [product check](docs/development/contributing.md#choose-the-smallest-meaningful-check).
 
 ```sh
 pnpm exec playwright install chromium
+pnpm check:site
+```
+
+This rebuilds preview and production, checks the files and exercises the visitor journey in Chromium. The sample downloads the print with JavaScript off and compares its bytes with the original. [Replace the assertions](docs/replacing.md#verify-the-copy) with your own promises.
+
+For shared changes and before shipping, run the full checks.
+
+```sh
 pnpm check
 pnpm test:browser
 pnpm test:container  # requires a running Docker engine
 pnpm build
 ```
 
-Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and [isolated examples](docs/browser.md#optional-capabilities), and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
+`pnpm check` checks source, builds the site and [isolated examples](docs/browser.md#optional-capabilities) in both modes and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With Just installed, `just test-e2e` combines the check and browser stages.
 
 `pnpm build` writes only the current site to `dist/`. The default build is a non-indexable preview. The [delivery guide](docs/delivery.md) covers an explicit production build, host requirements and rollback.
 

@@ -65,12 +65,12 @@ To remove the integration, replace the form and its script with the new action, 
 * For a multilingual brief, map [equivalent pages](localization.md) once and keep optional articles as ordinary Astro routes. Localize feedback and recovery advice as well as sales copy.
 * For short notes, start with a link to the answer. Add the [native dialog](dialog.md) only where staying on the current page matters. A disclosure can use ordinary `details`.
 * For [measurement or campaign fields](privacy.md), decide the purpose, recipient, identifiers, permission and retention first. The same choices work without an analytics adapter. Keep public settings separate from credentials.
-* To recover a saved enquiry after a lost response, use the [first-party service](receiver.md) with its own storage and operator. Keep one recipient for each intent. Never fail over from an uncertain managed POST.
+* To recover a saved enquiry after a lost response, use the [first-party service](receiver.md) with its own storage and operator. [Test the site with separate recipients](browser.md#test-a-first-party-product-form) for preview and production. Keep one recipient for each intent. Never fail over from an uncertain managed POST.
 
 The [combined example](browser.md#optional-capabilities) composes these in product files. Copy only the pieces you need. Update the product's expected routes, scripts, destinations and HTTP permissions in the verification suite together with the site. Keep the simple replacement builds as controls.
 
 ## 4. Verify the visitor journey
 
-Run the [local checks](development/contributing.md). Inspect the built site on a phone-sized viewport and a desktop. Follow the main action to its observable outcome, exercise a missing URL and inspect [what the browser downloads](browser.md). For external actions, verify the destination without creating a real side effect.
+After [local setup](development/contributing.md#set-up-a-clean-copy), run `pnpm check:site`. Inspect the built site on a phone-sized viewport and a desktop. Follow the main action to its observable outcome, exercise a missing URL and inspect [what the browser downloads](browser.md). For external actions, verify the destination without creating a real side effect.
 
 Build and verify the [delivery profile](delivery.md) separately. Report the working journey, required host settings, product decisions still open and anything that could only be checked after deployment.

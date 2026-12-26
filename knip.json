@@ -5,8 +5,8 @@
     "tests/fixtures/*/pages/**/*.{astro,js,ts}",
     "tests/fixtures/*/content.config.ts",
     "tests/fixtures/{options,integrated}/*.astro",
-    "receiver/server.mjs",
-    "receiver/operator.mjs"
+    "receiver/server.ts",
+    "receiver/operator.ts"
   ],
   "paths": {
     "./platform/*": ["./src/platform/*"],

@@ -9,13 +9,17 @@
   "linter": {
     "rules": {
       "correctness": {
-        "noUndeclaredVariables": "error"
+        "noUndeclaredVariables": "error",
+        "noPlaywrightMissingAwait": "error",
+        "usePlaywrightValidDescribeCallback": "error"
       },
       "style": {
         "noInlineStyles": "error"
       },
       "suspicious": {
         "noImportCycles": "error",
+        "noFocusedTests": "error",
+        "noIdenticalTestTitle": "error",
         "noSkippedTests": "error",
         "noPlaywrightPagePause": "error",
         "noPlaywrightNetworkidle": "error",

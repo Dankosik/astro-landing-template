@@ -32,7 +32,7 @@ Own the styling in the product. Give long notes room to scroll, allow text to wr
 
 ## Declare the pages
 
-In [tests/products.ts](../tests/products.ts), update the existing `site` entry. List only directory paths that render dialogs. The local checks use this list to verify the build and set permissions on the test servers. The default script owner is `src/site/Panel.astro`. If you place the script in another file, set `dialogEntry` to that file, for example `dialogEntry: 'src/pages/index.astro'`. An undeclared dialog fails the [document checks](../tests/contracts.test.mjs) with “unexpected dialog markup” on a static page.
+In [tests/products.ts](../tests/products.ts), update the existing `site` entry. List only directory paths that render dialogs. The local checks use this list to verify the build and set permissions on the test servers. The default script owner is `src/site/Panel.astro`. If you place the script in another file, set `dialogEntry` to that file, for example `dialogEntry: 'src/pages/index.astro'`. An undeclared dialog fails the [document checks](../tests/documents.mjs) with “unexpected dialog markup” on a static page.
 
 ```ts
 { name: 'site', source: 'src', root: '.checks', dialogs: ['/'] },
@@ -48,7 +48,7 @@ Configure [the host](delivery.md#allow-a-dialog-on-one-page) separately in previ
 
 ## Verify or remove
 
-Adapt the [product assertions](replacing.md) for your pages, sharing metadata, link text and note. Keep the shared tests and fixtures. Run `pnpm check` and then `pnpm test:browser` after each change. In both preview and production, verify the following.
+Adapt the [product assertions](replacing.md) for your pages, sharing metadata, link text and note. Keep the shared tests and fixtures. Run `pnpm check:site` after each product change and the [full checks](development/contributing.md#choose-the-smallest-meaningful-check) for shared changes. In both preview and production, verify the following.
 
 * Inspect `.checks/preview/` and `.checks/production/`. Only the enhanced page should reference the dialog module. Check the directory and its explicit index over HTTP. Expect the same page, status 200 and `script-src 'self'` on both. A plain sibling and a missing URL (404) should keep `script-src 'none'` and request no script.
 * In [your browser journey](../tests/product.spec.ts), check the actual module request and tab to the opener at phone and desktop widths. Press Enter. Confirm that Close has focus and Escape returns focus to the opener. Click the link and close button and check focus again.

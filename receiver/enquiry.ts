@@ -5,38 +5,51 @@ const campaign = {
   utm_campaign: ['spring', 'summer'],
 };
 
+export type Enquiry = { email: string; message: string } & Partial<Record<keyof typeof campaign, string>>;
+export type Field = 'email' | 'message';
+export type Acceptance = { status: 'accepted'; reference: string; replayed: boolean };
+export type Outcome = Acceptance | { status: 'rejected'; fields: Field[] } | { status: 'uncertain' };
+
+export function isUuid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)
+  );
+}
+
 // HTML's single email address syntax.
 const emailAddress =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
-function validControls(data) {
+function validControls(data: URLSearchParams) {
   const names = new Set(['email', 'message', 'lang', ...Object.keys(campaign)]);
   for (const [name, value] of data) {
     if (!names.delete(name) || value.includes('\0') || value.includes('\ufffd')) return false;
   }
-  return !data.has('lang') || ['en', 'de'].includes(data.get('lang'));
+  const lang = data.get('lang');
+  return lang === null || lang === 'en' || lang === 'de';
 }
 
-export function validate(data) {
+export function validate(data: URLSearchParams): { fields: Field[] } | { payload: Enquiry } {
   if (!validControls(data)) return { fields: [] };
   const email = data.get('email') ?? '';
   const message = (data.get('message') ?? '').replaceAll('\r\n', '\n');
-  const fields = [];
+  const fields: Field[] = [];
   if (email.length > 254 || !emailAddress.test(email)) fields.push('email');
   if (!message.trim() || message.length > 2000) fields.push('message');
   if (fields.length) return { fields };
 
-  const payload = { email, message };
+  const attribution: Record<string, string> = {};
   for (const [name, values] of Object.entries(campaign)) {
-    if (!data.has(name)) continue;
     const value = data.get(name);
+    if (value === null) continue;
     if (!values.includes(value)) return { fields: [] };
-    payload[name] = value;
+    attribution[name] = value;
   }
-  return { payload };
+  return { payload: { email, message, ...attribution } };
 }
 
-export function sameEnquiry(saved, incoming) {
+export function sameEnquiry(saved: Enquiry, incoming: Enquiry) {
   return saved.email === incoming.email && saved.message === incoming.message;
 }
 
@@ -63,13 +76,13 @@ const copy = {
       'Gehen Sie zurück und fragen Sie vor dem erneuten Senden bei uns nach. Ihre Anfrage könnte bereits vorliegen.',
     ],
   },
-};
+} as const;
 
-export function confirmation(lang, outcome) {
+export function confirmation(lang: keyof typeof copy, outcome: Outcome) {
   const [title, detail] = copy[lang][outcome.status];
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${title}</title></head><body><main><h1>${title}</h1><p>${detail}</p>
-    ${outcome.reference ? `<p>${outcome.reference}</p>` : ''}
+    ${outcome.status === 'accepted' ? `<p>${outcome.reference}</p>` : ''}
     </main></body></html>`;
 }

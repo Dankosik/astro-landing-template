@@ -12,15 +12,26 @@ const accepted = { status: 'accepted', reference: crypto.randomUUID(), replayed:
 async function setup(t) {
   const requests = [];
   const receiver = { requests, status: 200, reply: accepted };
-  const server = createServer(async (req, res) => {
-    requests.push({ headers: req.headers, body: await text(req) });
-    if (!receiver.reply) return res.destroy();
-    res.writeHead(receiver.status, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(receiver.reply));
+  let failure;
+  const server = createServer((req, res) => {
+    text(req)
+      .then(body => {
+        requests.push({ headers: req.headers, body });
+        if (!receiver.reply) return res.destroy();
+        res.writeHead(receiver.status, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(receiver.reply));
+      })
+      .catch(error => {
+        failure = error;
+        res.destroy();
+      });
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => server.close());
+  t.after(() => {
+    server.close();
+    if (failure) throw failure;
+  });
   const action = `http://127.0.0.1:${server.address().port}/enquiries`;
   const submit = firstParty();
   return {

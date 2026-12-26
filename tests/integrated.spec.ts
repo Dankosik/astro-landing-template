@@ -23,7 +23,7 @@ const test = base.extend<{
   db: async ({ request }, use) => {
     const dir = mkdtempSync(join(tmpdir(), 'workshop-'));
     const file = join(dir, 'records.sqlite');
-    const child = spawn(process.execPath, ['receiver/server.mjs'], {
+    const child = spawn(process.execPath, ['receiver/server.ts'], {
       env: { ...process.env, RECEIVER_DB: file, RECEIVER_PORT: String(live.receiver) },
     });
     const closed = once(child, 'close');

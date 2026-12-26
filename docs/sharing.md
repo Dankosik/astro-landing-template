@@ -14,4 +14,4 @@ Pass one JSON-serializable object as `jsonLd` on the pages it describes. The sam
 
 Keep the data as an object until rendering. Document escapes less-than signs during serialization so a literal `</script>` stays inside the data block. No client code is required.
 
-Run `pnpm check` to validate the generated files. Adapt [product assertions](../tests/product-sharing.test.mjs) when replacing the sample. With the [browser prerequisites](development/contributing.md) installed, `pnpm test:browser` checks the caption containing markup in an isolated product. These checks cover local output. Actual preview crops, indexing and search appearance depend on the receiving service.
+Adapt [product assertions](../tests/product-sharing.test.mjs) when replacing the sample. After [local setup](development/contributing.md#set-up-a-clean-copy), run `pnpm check:site` to validate the generated files. For the [isolated caption containing markup](../tests/sharing.spec.ts), run `pnpm check` then `pnpm test:browser --project=template tests/sharing.spec.ts`. These checks cover local output. Actual preview crops, indexing and search appearance depend on the receiving service.

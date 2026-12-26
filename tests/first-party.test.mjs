@@ -26,7 +26,7 @@ function fixture(t) {
   let db;
 
   async function start() {
-    service = spawn(process.execPath, ['receiver/server.mjs'], { env });
+    service = spawn(process.execPath, ['receiver/server.ts'], { env });
     closed = once(service, 'close');
     service.stderr.on('data', chunk => {
       diagnostics += chunk;
@@ -50,7 +50,7 @@ function fixture(t) {
   }
   function operator(...args) {
     return JSON.parse(
-      execFileSync(process.execPath, ['receiver/operator.mjs', ...args], { env, encoding: 'utf8' }),
+      execFileSync(process.execPath, ['receiver/operator.ts', ...args], { env, encoding: 'utf8' }),
     );
   }
   t.after(async () => {
@@ -192,6 +192,22 @@ test('concurrent retries converge, conflicts reveal nothing and expiry allows a 
   assert.equal(f.operator('list')[0].reference, next.reference);
 });
 
+test('a malformed stored enquiry cannot confirm a replay or replace the original', async t => {
+  const f = fixture(t);
+  await f.start();
+  const accepted = await (await f.post()).json();
+  const update = f.db.prepare('UPDATE enquiries SET payload = ?');
+  for (const damaged of [JSON.stringify({ ...payload, utm_source: 42 }), 'invalid JSON']) {
+    update.run(damaged);
+    const retry = await f.post();
+    assert.equal(retry.status, 503);
+    assert.deepEqual(await retry.json(), { status: 'uncertain' });
+  }
+  update.run(JSON.stringify(payload));
+  assert.deepEqual(await (await f.post()).json(), { ...accepted, replayed: true });
+  assert.equal(f.operator('list').length, 1);
+});
+
 test('failure after insert rolls back, a lost reply after commit survives abrupt restart', async t => {
   const f = fixture(t);
   await f.start();
@@ -205,27 +221,38 @@ test('failure after insert rolls back, a lost reply after commit survives abrupt
   await f.start();
   assert.deepEqual(f.operator('list'), []);
 
-  // Terminate the downstream connection after the real service replied.
-  const proxy = createServer(async (req, res) => {
+  const proxy = createServer();
+  proxy.listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  t.after(() => proxy.close());
+  const incoming = once(proxy, 'request');
+  const client = fetch(`http://127.0.0.1:${proxy.address().port}/enquiries`, {
+    method: 'POST',
+    headers,
+    body,
+  });
+  const [req, res] = await Promise.race([incoming, client]);
+  let accepted;
+  try {
     const upstream = await fetch(f.url, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': req.headers['content-type'] },
       body: await text(req),
     });
-    await upstream.text();
+    assert.equal(upstream.status, 200);
+    accepted = await upstream.json();
+    assert.equal(accepted.status, 'accepted');
+    assert.equal(accepted.replayed, false);
+  } finally {
     res.destroy();
-  });
-  proxy.listen(0, '127.0.0.1');
-  await once(proxy, 'listening');
-  t.after(() => proxy.close());
-  await assert.rejects(
-    fetch(`http://127.0.0.1:${proxy.address().port}/enquiries`, { method: 'POST', headers, body }),
-  );
+    await assert.rejects(client);
+  }
   await f.stop('SIGKILL');
   await f.start();
   const records = f.operator('list');
   assert.equal(records.length, 1);
   const [{ reference }] = records;
+  assert.equal(reference, accepted.reference);
   assert.deepEqual(records[0].payload, payload);
   const replay = await f.post({ ...payload, ...campaign });
   assert.equal(replay.status, 200);

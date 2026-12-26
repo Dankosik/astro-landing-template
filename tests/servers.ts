@@ -8,7 +8,7 @@ export const servers = products.flatMap((site, product) =>
   }),
 );
 
-type Server = (typeof servers)[number];
+export type Server = (typeof servers)[number];
 
 export function serverFor(name: Server['name'], mode: Server['mode']) {
   const server = servers.find(s => s.name === name && s.mode === mode);
@@ -35,6 +35,9 @@ export const exampleServers = examples.flatMap(example =>
     };
   }),
 );
+
+export const siteServers = servers.filter(server => server.name === 'site');
+export const replacementServers = [...servers.filter(server => server.name !== 'site'), ...exampleServers];
 
 export function productServer(name: string, mode: string) {
   const server = exampleServers.find(s => s.name === name && s.mode === mode);

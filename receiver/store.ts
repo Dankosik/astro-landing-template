@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { sameEnquiry } from './enquiry.mjs';
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { type Acceptance, type Enquiry, isUuid, sameEnquiry } from './enquiry.ts';
 
 const retention = 30 * 24 * 60 * 60 * 1000;
 
@@ -25,19 +25,54 @@ export function openStore(readOnly = false) {
   return db;
 }
 
-export function purge(db) {
+export function purge(db: DatabaseSync) {
   return db.prepare('DELETE FROM enquiries WHERE acceptedAt <= ?').run(Date.now() - retention).changes;
 }
 
+// Read historical data without reapplying today's campaign policy.
+function isStoredEnquiry(value: unknown): value is Enquiry {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'email' in value &&
+    'message' in value &&
+    Object.values(value).every(field => typeof field === 'string')
+  );
+}
+
+export function readRecord(row: Record<string, SQLOutputValue>) {
+  const { reference, acceptedAt, payload } = row;
+  if (
+    !isUuid(reference) ||
+    typeof acceptedAt !== 'number' ||
+    !Number.isSafeInteger(acceptedAt) ||
+    typeof payload !== 'string'
+  ) {
+    throw new Error('Invalid enquiry record');
+  }
+  let saved: unknown;
+  try {
+    saved = JSON.parse(payload);
+  } catch {
+    // A JSON syntax error can contain part of the stored enquiry.
+    throw new Error('Invalid enquiry payload');
+  }
+  if (!isStoredEnquiry(saved)) throw new Error('Invalid enquiry payload');
+  return { reference, acceptedAt, payload: saved };
+}
+
 // One database per product and form. Both languages share the same operation.
-export function save(db, intent, payload) {
+export function save(db: DatabaseSync, intent: string | null, payload: Enquiry): Acceptance | null {
   db.exec('BEGIN IMMEDIATE');
   try {
     const now = Date.now();
-    const prior = intent && db.prepare('SELECT * FROM enquiries WHERE intent = ?').get(intent);
+    const row =
+      intent &&
+      db.prepare('SELECT reference, acceptedAt, payload FROM enquiries WHERE intent = ?').get(intent);
+    const prior = row && readRecord(row);
     if (prior && prior.acceptedAt > now - retention) {
       db.exec('COMMIT');
-      if (!sameEnquiry(JSON.parse(prior.payload), payload)) return null;
+      if (!sameEnquiry(prior.payload, payload)) return null;
       return { status: 'accepted', reference: prior.reference, replayed: true };
     }
 

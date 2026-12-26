@@ -1,13 +1,16 @@
 # Browser checks
 
-Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4403 and 4430–4441. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
+Follow [local setup](development/contributing.md#set-up-a-clean-copy), then run `pnpm check:site` to rebuild and exercise the current site. The `product` project starts Caddy on loopback ports 4391 (preview) and 4392 (production). To [rerun on existing files](development/contributing.md#choose-the-smallest-meaningful-check), use `pnpm test:browser --project=product`. Select [the journey](../tests/product.spec.ts) or [the page suite](../tests/site.spec.ts) by appending its spec path.
+
+For all [products](../tests/products.ts), run `pnpm check` then `pnpm test:browser`. The `template` project also needs the site hosts. It adds ports 4393–4403 and 4430–4441 for replacement sites and a second copy of the form production build without a configured host. Keep these ports free and run one Playwright invocation at a time. The [delivery checks](delivery.md) exercise HTTP headers separately.
 
 The automated target is the Chromium bundled with the locked Playwright version. The examples require native links, keyboard access and a download. Their automated checks use Chromium's layout shift and largest contentful paint observations. No product brief establishes a wider browser matrix. Choose additional engines and devices from the adopting site's audience. Physical iOS, Android, Firefox, Safari, assistive technology and real browser zoom remain unverified.
 
 ## What survives a replacement
 
-* [Shared checks](../tests/site.spec.ts) discover HTML from each build. They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
-* Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
+* [Shared checks](../tests/pages.ts) discover HTML from each selected build after [requiring the home page, 404 and declared routes](../tests/output.ts). They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
+* Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A [template control](../tests/replacements.spec.ts) deliberately triggers an image policy block, a missing image and an exception.
+* Axe runs its default rules plus `target-size` at 320 × 720 and 1280 × 720 in both modes. It checks ordinary pages and the nested 404 response after fonts are ready. Check real touch, focus and keyboard behavior separately.
 * Keep the actual action in the product tests. With JavaScript disabled, the [text example](../tests/text.spec.ts) follows both booking links by keyboard and also tests pointer activation on a narrow screen. Playwright fulfills the reserved destination locally. This proves navigation only.
 
 ### Declare exceptional behavior
@@ -28,9 +31,9 @@ scripts: {
 
 Use the file containing the processed script as its entry. Omit unused lists. Include transitive sources that contribute code in each phase. A module shared with the initial load belongs in `sources`. The test host grants local scripts on the declared directory and its explicit index. Configure [delivery](delivery.md#enable-a-managed-form) separately. Remove the declaration and host permission when retiring the script.
 
-The [check build](../tests/astro.check.ts) records entry files, contributing sources and byte digests beside each output directory, for example `.checks/production.modules.json`. The [artifact checks](../tests/contracts.test.mjs) verify the files, follow static and lazy imports and reject unreferenced JavaScript. Chromium verifies the actual responses against that same build before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Exercise the behavior itself, including activation and withdrawal, in the product journey.
+The [check build](../tests/astro.check.ts) records entry files, contributing sources and byte digests beside each output directory, for example `.checks/production.modules.json`. The [artifact checks](../tests/documents.mjs) verify the files, follow static and lazy imports and reject unreferenced JavaScript. Chromium verifies the actual responses against that same build before interaction. A native POST should load zero JavaScript on its own, even though the [reference host](delivery.md#enable-a-managed-form) grants more permission. Exercise the behavior itself, including activation and withdrawal, in the product journey.
 
-Keep product-specific assertions in a dedicated `tests/*.test.mjs` file. Import `products` and `modes` from `./products.ts`, select the relevant product, then compare its source under `product.source` with each build under `${product.root}/${mode}`. The [shared document checks](../tests/contracts.test.mjs) continue to run independently.
+Keep product-specific assertions in [product.test.mjs](../tests/product.test.mjs) and [product-sharing.test.mjs](../tests/product-sharing.test.mjs) so `pnpm check:site` runs them. Import `products` and `modes` from `./products.ts`, select the site, then compare its source under `product.source` with each build under `${product.root}/${mode}`. The [shared site checks](../tests/site.test.mjs) run independently.
 
 ## Review the visitor journey
 
@@ -53,13 +56,13 @@ The [builder](../tests/build.ts) makes isolated copies under `.checks/`. The ori
 | `consultancy` | English and German pages with a managed form and no tracking or dialog | [Localization](../tests/localization.spec.ts) |
 | `campaign`, `local` | Marketing grant, first touch or page-only fields, no analytics adapter | [Privacy](../tests/privacy.spec.ts) |
 | `analytics` | Clicks and fresh acceptances, no campaign code | [Privacy](../tests/privacy.spec.ts) |
-| `integrated` | Both permissions, dialog, translated URLs and durable production acceptance | [Combined journey](../tests/integrated.spec.ts) and [shared checks](../tests/site.spec.ts) |
+| `integrated` | Both permissions, dialog, translated URLs and durable production acceptance | [Combined journey](../tests/integrated.spec.ts) and [shared checks](../tests/replacements.spec.ts) |
 
 The last four profiles overlay [product consent and submission code](../tests/fixtures/options/) on the [consultancy](../tests/fixtures/consultancy/). The integrated profile also supplies a [localized dialog](../tests/fixtures/integrated/Details.astro). Its preview posts to a managed sandbox. Production posts through Caddy to a disposable SQLite process. Ports 4420–4429 are reserved for managed stand-ins, 4470–4471 for the collectors and 4480 for the service. Run the suites together in one Playwright invocation so each owns its listeners.
 
 The two [content examples](content/authoring.md) use the static policy. The [journal journey](../tests/editorial.spec.ts) follows archive pages, authors, topics and heading links. The [studio journey](../tests/portfolio.spec.ts) follows a service to a project and back. Both use the keyboard with scripts disabled.
 
-The [artifact checks](../tests/contracts.test.mjs) inspect every profile for unexpected executable code, external resources, broken links and discovery mismatches. The combined journey checks the saved fields directly in SQLite, interrupts a reply after commit, repeats a counted key and compares the events received by a separate HTTP server. The remaining [persistence tests](../tests/first-party.test.mjs) run without a browser.
+The [artifact checks](../tests/documents.mjs) inspect each selected profile for unexpected executable code, external resources, broken links and discovery mismatches. The combined journey checks the saved fields directly in SQLite, interrupts a reply after commit, repeats a counted key and compares the events received by a separate HTTP server. The remaining [persistence tests](../tests/first-party.test.mjs) run without a browser.
 
 ## Managed form journey
 
@@ -85,10 +88,9 @@ Use the site's [server](../tests/servers.ts) for each profile. The [receiver](..
 ```ts
 import { expect, test } from '@playwright/test';
 import { startReceiver } from './receiver.ts';
-import { servers } from './servers';
+import { siteServers } from './servers';
 
-for (const { name, mode, origin, form } of servers) {
-  if (name !== 'site') continue;
+for (const { mode, origin, form } of siteServers) {
   if (!form) throw new Error('Declare the site form in tests/products.ts');
   const action = mode === 'preview' ? form.preview : form.production;
   const email = 'reader@example.invalid';
@@ -119,7 +121,22 @@ for (const { name, mode, origin, form } of servers) {
 }
 ```
 
-Also exercise navigation with scripts blocked, correction after rejection and recovery after an uncertain reply. Stop manual receivers before running `pnpm check`, then run `pnpm test:browser tests/forms.spec.ts tests/product.spec.ts --workers=2`.
+Also exercise navigation with scripts blocked, correction after rejection and recovery after an uncertain reply. Stop manual receivers before running `pnpm check:site`. To test coexistence with the fixture, run `pnpm check` then `pnpm test:browser tests/forms.spec.ts tests/product.spec.ts --workers=2`.
+
+## Test a first-party product form
+
+For a site with a managed preview and a [first-party production receiver](receiver.md#adopt-the-form), set the following fields on `site` in [tests/products.ts](../tests/products.ts). This example uses `src/pages/contact.astro` for the page and its script. Reserve a separate free loopback port for the service.
+
+```ts
+form: { ...contact, production: 'http://127.0.0.1:4392/enquiries' },
+receiver: 4499,
+```
+
+In the page frontmatter, read `import.meta.env.PUBLIC_ACTION` for the POST action and fail the build if it is missing. The [builder](../tests/build.ts) supplies the preview recipient on 4412 and the production host's same-origin URL. In this example only production has a configured Astro site. In the processed page script pass `{ submit: import.meta.env.SITE ? firstParty() : formcarry }` to [enhanceForm](../src/platform/forms/enhance.ts) once per form. This keeps the [first-party adapter](../src/platform/forms/first-party.ts) out of preview. Use separate [delivery settings](delivery.md#enable-optional-document-and-proxy-routes) for a real deployment.
+
+In [the product journey](../tests/product.spec.ts), start the [preview recipient](../tests/receiver.ts) on 4412 and run `node receiver/server.ts` with `RECEIVER_PORT=4499` and `RECEIVER_DB` pointing to a fresh private database. Wait for 204 from `/readyz` on the service port. Playwright owns the Caddy hosts. Close your listeners and remove the test database after the run.
+
+Run `pnpm check:site`. Confirm preview never writes to the protected receiver. For production, check rejection, correction and native submission separately. For a lost reply, confirm upstream acceptance before interrupting the reply. Verify retained input, no automatic retry and the original reference on an unchanged keyed retry. Confirm a single stored record for that attempt. Keep the [browser outcome and storage evidence](receiver.md#outcomes-and-retries) separate.
 
 ## Cold-load comparison
 
