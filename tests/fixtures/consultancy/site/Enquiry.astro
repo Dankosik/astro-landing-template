@@ -1,4 +1,5 @@
 ---
+import type { Messages } from '../platform/forms/enhance';
 import { messages } from './copy';
 import Submission from './Submission.astro';
 
@@ -15,11 +16,11 @@ const feedback = {
   fields: { email: copy.emailError, message: copy.messageError },
   pending,
   accepted,
-  reference: import.meta.env.PUBLIC_FIRST_PARTY ? copy.reference : undefined,
+  ...(import.meta.env.PUBLIC_FIRST_PARTY ? { reference: copy.reference } : {}),
   rejected,
   rateLimited,
   uncertain,
-};
+} satisfies Messages;
 ---
 
 <h1>{copy.enquiryTitle}</h1>

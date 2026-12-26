@@ -47,7 +47,11 @@ for (const product of builds) {
     }
     if (example?.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
     cpSync(`${source}/public`, `${root}/public`, { recursive: true });
-    execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit', env });
+    execFileSync('astro', ['check', '--minimumFailingSeverity', 'warning'], {
+      cwd: root,
+      stdio: 'inherit',
+      env,
+    });
     // Fixture imports need the copied platform and Astro's generated collection types.
     execFileSync('oxlint', ['--no-ignore=vcs', ...lint], { cwd: root, stdio: 'inherit' });
   }

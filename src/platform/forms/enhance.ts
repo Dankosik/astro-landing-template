@@ -1,6 +1,6 @@
 import type { Outcome, Submit } from './transport.ts';
 
-interface Messages {
+export interface Messages {
   fields: Record<string, string>;
   pending: string;
   accepted: string;

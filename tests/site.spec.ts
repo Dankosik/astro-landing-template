@@ -2,6 +2,7 @@ import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Response, test } from '@playwright/test';
 import { checkSources, moduleReport, verifyModule } from './modules.ts';
+import { requireOutput } from './output.ts';
 import { expectations } from './products.ts';
 import { exampleServers, serverFor, servers } from './servers';
 
@@ -74,6 +75,7 @@ async function visit(page: Page, server: (typeof sites)[number], path: string, s
 
 for (const server of sites) {
   const { name, mode, root, origin } = server;
+  requireOutput(server, mode, root);
   for (const file of globSync('**/*.html', { cwd: root }).sort()) {
     const path = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
     const url = new URL(path, origin).href;

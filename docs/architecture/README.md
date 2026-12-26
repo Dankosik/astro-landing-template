@@ -23,9 +23,9 @@ Pass product data into assembly. Shared modules never reach up to read a brand c
 
 `pnpm check` runs [the dependency test](../../tests/boundaries.test.mjs). Run it alone with `node --test tests/boundaries.test.mjs`. Local dependencies of `src/platform/` must stay inside that directory. Code outside its `assembly/` subdirectory counts as an independent capability and cannot import assembly. Product files can import both layers.
 
-The test reads static ES imports and re-exports, including types, in TypeScript, JavaScript and Astro frontmatter. It resolves relative paths and `tsconfig.json` aliases. It checks every platform module, so a local re-export reports the file and target where the dependency crosses the boundary.
+The test reads static ES imports and re-exports, including types, in TypeScript, JavaScript and Astro frontmatter. It also checks `import()` calls with a string literal or a template literal without substitutions, even inside a callback. It resolves relative paths and `tsconfig.json` aliases, including CSS files imported from frontmatter. Failures report the importing file and the resolved target where the dependency crosses the boundary.
 
-Dynamic imports, CommonJS, Vite-only resolution, unresolved modules, Astro client scripts and CSS imports inside stylesheets are outside this check. Use build and browser checks to verify which resources a page actually ships.
+Computed import targets, CommonJS, Vite-only resolution, unresolved modules, Astro client scripts and imports inside stylesheets are outside this check. Use build and browser checks to verify which resources a page actually ships and loads.
 
 ## Decisions
 

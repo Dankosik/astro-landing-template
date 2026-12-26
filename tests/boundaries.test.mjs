@@ -7,13 +7,23 @@ import { parse } from '@astrojs/compiler-rs';
 import ts from 'typescript';
 
 function imports(file) {
-  const source = readFileSync(file, 'utf8');
+  let source = readFileSync(file, 'utf8');
   if (file.endsWith('.astro')) {
-    const body = parse(source).ast.frontmatter?.program.body ?? [];
-    return body.flatMap(statement => (statement.source ? [statement.source.value] : []));
+    const program = parse(source).ast.frontmatter?.program;
+    if (!program) return [];
+    source = source.slice(program.start, program.end);
   }
-  const { statements } = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
-  return statements.flatMap(statement => (statement.moduleSpecifier ? [statement.moduleSpecifier.text] : []));
+  const specifiers = [];
+  function visit(node) {
+    if (node.moduleSpecifier) specifiers.push(node.moduleSpecifier.text);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [target] = node.arguments;
+      if (target && ts.isStringLiteralLike(target)) specifiers.push(target.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest));
+  return specifiers;
 }
 
 // Let TypeScript resolve paths to Astro components and assets using its .ts probe.
@@ -99,10 +109,27 @@ test('check real imports and re-exports while allowing product composition and p
     `---
     import type { Meta as Props } from './data';
     // import '@/shop/offer';
+    // import('@/shop/offer');
     const { title } = Astro.props;
+    const load = (path: string) => import(path);
     ---
     <p>{title}</p>
-    <pre>import '@/shop/offer';</pre>`,
+    <script>void import('@/shop/offer');</script>
+    <pre>import '@/shop/offer'; import('@/shop/offer');</pre>`,
   );
+  assert.deepEqual(violations(root), []);
+
+  function writeLazyImports(page, loader, adapter) {
+    write('src/platform/assembly/Page.astro', `---\nconst load = () => import('${page}');\n---\n<p />`);
+    write('src/platform/seo/load.ts', `export function load() { return import('${loader}'); }`);
+    write('src/platform/seo/adapter.js', `export const load = () => import(\`${adapter}\`);`);
+  }
+  writeLazyImports('@/shop/offer', '../assembly/data', '../../shop/offer');
+  assert.deepEqual(violations(root), [
+    'src/platform/assembly/Page.astro -> src/shop/offer.ts',
+    'src/platform/seo/adapter.js -> src/shop/offer.ts',
+    'src/platform/seo/load.ts -> src/platform/assembly/data.ts',
+  ]);
+  writeLazyImports('@/platform/assembly/data', './adapter.js', './meta');
   assert.deepEqual(violations(root), []);
 });
