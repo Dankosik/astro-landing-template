@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { text } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { campaignFields } from '../src/platform/attribution/campaign.ts';
 import { postEvent } from '../src/platform/measurement/plausible-event.ts';
 
 test('the adapter sends only named Plausible fields to the event route', async t => {
   const requests = [];
-  const collector = createServer(async (request, response) => {
-    let body = '';
-    for await (const chunk of request) body += chunk;
-    requests.push({ method: request.method, url: request.url, headers: request.headers, body });
-    response.writeHead(202, { 'Content-Type': 'application/json' }).end('{}');
+  const collector = createServer((request, response) => {
+    text(request)
+      .then(body => {
+        requests.push({ method: request.method, url: request.url, headers: request.headers, body });
+        response.writeHead(202, { 'Content-Type': 'application/json' }).end('{}');
+      })
+      .catch(() => response.destroy());
   });
   collector.listen(0, '127.0.0.1');
   await once(collector, 'listening');
