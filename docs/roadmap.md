@@ -2,6 +2,8 @@
 
 Read this when continuing work on the foundation. The [vision](vision.md) defines the product. The [architecture](architecture/README.md) defines the boundaries. Validate the current checkout before relying on any capability.
 
+Use the [proposed direction for the next iteration](architecture/product-direction.md) to choose work and define acceptance criteria. The proposal does not change availability.
+
 ## Current starting point
 
 The reference site offers a downloadable print. It exercises static pages, a product-owned theme and local assets, document assembly, [sharing and discovery](sharing.md), preview isolation and a [reference HTTP server](delivery.md). The same checks exercise a [text-only replacement](replacing.md) and a [photographic study](media.md). Production deployment and real visitor metrics remain site-specific.
