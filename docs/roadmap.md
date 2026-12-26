@@ -4,11 +4,11 @@ Read this when continuing work on the foundation. The [vision](vision.md) define
 
 ## Current starting point
 
-The reference site offers a downloadable print. It exercises static pages, a product-owned theme and local assets, document assembly, search discovery, preview isolation and a reference HTTP server. The template includes checks for generated output and browser behavior. Production deployment and real visitor metrics remain site-specific.
+The reference site offers a downloadable print. It exercises static pages, a product-owned theme and local assets, document assembly, [sharing and discovery](sharing.md), preview isolation and a [reference HTTP server](delivery.md). The same checks exercise a [text-only replacement](replacing.md) and a [photographic study](media.md). Production deployment and real visitor metrics remain site-specific.
 
 ## Next useful experiment
 
-Give an independent copy to an agent with a different brief. For example, a consulting studio needs a text-led site with an external booking link, a narrow mobile layout and no custom font or tracking. Keep the product free to choose its visual language. Confirm that the first site leaves no assets, CSS requirements, scripts or branding behind. Record any work the agent had to repeat in the shared layer. Move only justified behavior into the foundation.
+Select one managed form receiver and define how a visitor can distinguish acceptance, rejection and an uncertain result. Test an isolated native submission first. Keep the existing form-free sites as controls for scripts, network traffic and delivery policy. After the form journey works, try a separate commercial brief in a fresh copy. Record repeated work before adding shared behavior.
 
 ## Planned capabilities
 
@@ -18,4 +18,4 @@ Give an independent copy to an agent with a different brief. For example, a cons
 
 ## Deferred choices
 
-Revisit automatic sharing artwork, a custom sitemap, import graph analysis, extra hosting targets and anti-spam infrastructure when a real adoption problem calls for them. Prefer a standard feature with a focused regression check. The roadmap grants no permission to publish, connect providers or submit real visitor data.
+Revisit automatic sharing artwork, a custom sitemap, extra hosting targets and anti-spam infrastructure when a real adoption problem calls for them. Prefer a standard feature with a focused regression check. The roadmap grants no permission to publish, connect providers or submit real visitor data.

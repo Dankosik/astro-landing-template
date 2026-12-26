@@ -15,18 +15,21 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The sample is a small print studio offering a downloadable poster. Replace it in full. Its layout, artwork, type and copy belong to the example. There is no dependency on another checkout, a hosted service or a runtime JavaScript framework.
+The sample is a small print studio offering a downloadable poster. [Replace it in full](docs/replacing.md). Its layout, artwork, type and copy belong to the example. There is no dependency on another checkout, a hosted service or a runtime JavaScript framework.
 
 ## Verify and build
 
 ```sh
-pnpm check
 pnpm exec playwright install chromium
+pnpm check
 pnpm test:browser
+pnpm test:container  # requires a running Docker engine
 pnpm build
 ```
 
-The browser suite uses Caddy on your PATH and the two builds produced by `pnpm check`. With just installed, `just check` and `just test-e2e` provide the same entry points. The default build in `dist/` is a non-indexable preview. The [delivery guide](docs/delivery.md) covers an explicit production build, host requirements and rollback.
+Put Caddy on your PATH before running `pnpm check`. It checks source, builds preview and production for the current site and two replacement products, and tests the results over HTTP. The browser and Docker suites reuse those builds in `.checks/`. With just installed, `just test-e2e` combines the check and browser stages. See [Contributing](docs/development/contributing.md) for CI and focused reruns.
+
+`pnpm build` writes only the current site to `dist/`. The default build is a non-indexable preview. The [delivery guide](docs/delivery.md) covers an explicit production build, host requirements and rollback.
 
 ## Scope today
 
