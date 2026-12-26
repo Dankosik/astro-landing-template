@@ -83,7 +83,9 @@ async function request(port, host, path, etag) {
 
 for (const product of [...products, ...examples]) {
   const { name, root, form, dialogs = [], consent = [], collector, referrerPolicy } = product;
-  if (container && name !== 'site' && !form && !dialogs.length && !consent.length) continue;
+  const scripts = Object.keys(product.scripts ?? {});
+  if (container && name !== 'site' && !form && !dialogs.length && !consent.length && !scripts.length)
+    continue;
   for (const [mode, configured] of [
     ['preview', ''],
     ['preview', production],
@@ -120,7 +122,7 @@ for (const product of [...products, ...examples]) {
         return [`/${path}`, file];
       });
       assert.ok(files.includes('index.html') && files.includes('404.html'));
-      for (const page of [...formPaths(product), ...dialogs, ...consent])
+      for (const page of [...formPaths(product), ...dialogs, ...consent, ...scripts])
         assert.ok(
           routes.some(([path]) => path === page),
           page,
@@ -135,7 +137,7 @@ for (const product of [...products, ...examples]) {
           const { action, dialog, controls } = expectations(product, mode, page);
           const live = mode === 'production' && host === configured;
           const enabled = status === 200 && action && (live || !configured);
-          const independent = status === 200 && (dialog || (controls && !action));
+          const independent = status === 200 && (dialog || (controls && !action) || scripts.includes(page));
           const event = live && collector ? `https://${production}/api/event` : undefined;
           let policy = independent ? localScripts : csp;
           if (enabled) {

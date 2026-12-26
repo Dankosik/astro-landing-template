@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { inspectModule } from './modules.ts';
+import { checkSources, moduleImports, moduleReport, verifyModule } from './modules.ts';
 import { contact, examples, expectations, fixtureForm, formPaths, modes, products } from './products.ts';
 
 const origin = 'https://landing.example';
@@ -58,7 +58,7 @@ function checkDocument($, path) {
 function checkScripts(
   $,
   path,
-  { action, controls, dialog = false, entries = [], imports = [], lazy = [] } = {},
+  { action, controls, dialog = false, entries = [], sources = [], lazy = [] } = {},
   assets = new Map(),
 ) {
   assert.equal(
@@ -74,44 +74,48 @@ function checkScripts(
     assert.equal($('form').attr('action'), action, `${path} wrong recipient`);
     assert.equal($('form').attr('method')?.toLowerCase(), 'post', path);
   }
-  const sources = [];
+  const roots = [];
   for (const script of $('script[src]').toArray()) {
     const src = $(script).attr('src');
     assert.equal($(script).attr('type'), 'module', path);
     assert.match(src, /^\/_astro\/[^/]+\.js$/, path);
     assert.ok(assets.has(src), `${path} missing module ${src}`);
-    sources.push(src);
+    roots.push(src);
   }
-  const roles = sources.map(src => assets.get(src).role);
+  const actual = roots.map(src => assets.get(src).entry);
   assert.deepEqual(
-    roles.sort(),
+    actual.sort(),
     entries.toSorted(),
-    `${path} expected modules [${entries}], found [${roles}]`,
+    `${path} expected modules [${entries}], found [${actual}]`,
   );
-  const dependencies = new Set();
+  // Finish the static closure first. Static imports of a lazy module are lazy too.
+  const initial = new Set(roots);
   const deferred = new Set();
-  const used = new Set(sources);
-  for (const src of used) {
-    const dependency = (specifier, targets) => {
-      const url = new URL(specifier, origin + src);
-      assert.equal(url.origin, origin, `${path} external import from ${src}`);
-      assert.ok(assets.has(url.pathname), `${path} missing import ${specifier} from ${src}`);
-      targets.add(url.pathname);
-      used.add(url.pathname);
-    };
-    for (const specifier of assets.get(src).imports) dependency(specifier, dependencies);
-    for (const specifier of assets.get(src).lazy) dependency(specifier, deferred);
+  for (const group of [initial, deferred]) {
+    for (const src of group) {
+      const dependency = (specifier, targets) => {
+        const url = new URL(specifier, origin + src);
+        assert.equal(url.origin, origin, `${path} external import from ${src}`);
+        assert.ok(assets.has(url.pathname), `${path} missing import ${specifier} from ${src}`);
+        if (!initial.has(url.pathname)) targets.add(url.pathname);
+      };
+      for (const specifier of assets.get(src).imports) dependency(specifier, group);
+      for (const specifier of assets.get(src).lazy) dependency(specifier, deferred);
+    }
+    if (group === initial) for (const src of initial) deferred.delete(src);
   }
-  function checkImports(paths, expected) {
-    const actual = [...paths].map(src => assets.get(src).role);
-    assert.deepEqual(
-      actual.sort(),
-      expected.toSorted(),
-      `${path} expected imports [${expected}], found [${actual}]`,
-    );
-  }
-  checkImports(dependencies, imports);
-  checkImports(deferred, lazy);
+  checkSources(
+    [...initial].map(src => assets.get(src)),
+    [...entries, ...sources],
+    path,
+    lazy.length > 0,
+  );
+  checkSources(
+    [...deferred].map(src => assets.get(src)),
+    lazy,
+    `${path} deferred`,
+    lazy.length > 0,
+  );
   for (const script of $('script:not([src])').toArray()) {
     assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
     assert.doesNotThrow(() => {
@@ -127,7 +131,7 @@ function checkScripts(
       }
     }
   }
-  return [...used];
+  return [...initial, ...deferred];
 }
 
 function checkLinks($, page, root, files) {
@@ -194,21 +198,33 @@ function checkSitemap(root, mode, indexable) {
 }
 
 for (const product of [...products, ...examples]) {
-  const { name, root, source, form, collector, receiver, attribution, dialogs = [], consent = [] } = product;
+  const { name, root, source, form, collector, dialogs = [], consent = [] } = product;
   const { isIndexable } = await import(`../${source}/site/indexing.ts`);
   for (const mode of modes) {
     test(`${name} ${mode} documents, local links and discovery agree`, () => {
       const build = `${root}/${mode}`;
       const files = new Set(globSync('**/*', { cwd: build }));
       const scripts = globSync('**/*.{js,mjs,cjs}', { cwd: build });
-      const assets = new Map(scripts.map(path => [`/${path}`, inspectModule(read(build, path))]));
-      const code = scripts.map(path => read(build, path)).join('\n');
-      assert.equal(code.includes('sessionStorage'), consent.length > 0, build);
-      assert.equal(code.includes('utm_campaign'), Boolean(attribution), build);
-      assert.equal(code.includes('Idempotency-Key'), Boolean(receiver && mode === 'production'), build);
-      assert.equal(code.includes('/api/event'), Boolean(collector), build);
-      if (!collector) assert.doesNotMatch(code, /plausible|consultancy\.example|Lead Accepted|CTA Click/i);
-      for (const route of [...formPaths(product), ...dialogs, ...consent]) {
+      const report = moduleReport(build);
+      const assets = new Map();
+      for (const file of scripts) {
+        const url = `/${file}`;
+        const code = read(build, file);
+        const chunk = verifyModule(report.get(url), url, code);
+        assets.set(url, { ...chunk, ...moduleImports(code) });
+        // Check for disabled destinations and payload fields even inside an allowed source.
+        if (!collector)
+          assert.doesNotMatch(code, /\/api\/event|plausible|consultancy\.example|Lead Accepted|CTA Click/i);
+        if (!product.attribution) assert.doesNotMatch(code, /utm_campaign/);
+        if (!product.receiver || mode !== 'production') assert.doesNotMatch(code, /Idempotency-Key/);
+      }
+      assert.deepEqual(new Set(assets.keys()), new Set(report.keys()), `${build} missing executable assets`);
+      for (const route of [
+        ...formPaths(product),
+        ...dialogs,
+        ...consent,
+        ...Object.keys(product.scripts ?? {}),
+      ]) {
         assert.ok(files.has(`${route.slice(1)}index.html`), `${build} missing declared route ${route}`);
       }
       for (const file of globSync('**/*.{html,js,css}', { cwd: build })) {
@@ -288,8 +304,18 @@ test('plain pages allow JSON-LD and reject client code', () => {
 
 test('only declared dialog routes may load the dialog module', () => {
   const assets = new Map([
-    ['/_astro/note.js', inspectModule('panel.showModal()')],
-    ['/_astro/other.js', inspectModule('console.log(1)')],
+    [
+      '/_astro/note.js',
+      {
+        entry: 'src/site/Panel.astro',
+        sources: ['src/platform/dialog/enhance.ts'],
+        ...moduleImports('panel.open()'),
+      },
+    ],
+    [
+      '/_astro/other.js',
+      { entry: 'src/site/Other.astro', sources: [], ...moduleImports('console.log("showModal")') },
+    ],
   ]);
   const site = { dialogs: ['/visit/'] };
   const panel = '<dialog></dialog>';
@@ -300,17 +326,54 @@ test('only declared dialog routes may load the dialog module', () => {
   assert.throws(() => visit(script), /visit\/ unexpected dialog markup/);
   assert.throws(
     () => visit(panel + script.replace('note.js', 'other.js')),
-    /visit\/ expected modules.*unknown/,
+    /visit\/ expected modules.*Other.astro/,
   );
   assert.throws(
     () => checkScripts(load(script), '/', expectations(site, 'preview', '/'), assets),
     /\/ expected modules/,
   );
   assert.throws(() => visit(`${panel}${script}<a onclick="open()">Note</a>`), /inline handler/);
+  const note = assets.get('/_astro/note.js');
   for (const extra of ['import "./other.js"', 'export * from "./other.js"', 'import("./other.js")']) {
-    assets.set('/_astro/note.js', inspectModule(`panel.showModal(); ${extra}`));
-    assert.throws(() => visit(panel + script), /visit\/ expected imports \[\], found \[unknown\]/, extra);
+    assets.set('/_astro/note.js', { ...note, ...moduleImports(extra) });
+    assert.throws(() => visit(panel + script), /expected sources.*Other.astro/, extra);
   }
+  assets.set('/_astro/note.js', { ...note, sources: [...note.sources, 'src/site/Extra.ts'] });
+  assert.throws(() => visit(panel + script), /expected sources.*Extra.ts/);
+});
+
+test('a product entry can share code while a deferred feature must stay off the initial path', () => {
+  const path = '/guide/';
+  const entry = 'src/pages/guide.astro';
+  const shared = 'src/site/units.ts';
+  const lazy = ['src/site/plot.ts', 'src/site/scale.ts'];
+  const product = { scripts: { [path]: { entries: [entry], sources: [shared], lazy } } };
+  const page = load('<script type="module" src="/_astro/read.js"></script>');
+  const assets = new Map([
+    ['/_astro/read.js', { entry, sources: [entry, shared], ...moduleImports('import("./draw.js")') }],
+    ['/_astro/draw.js', { sources: [lazy[0]], ...moduleImports('import "./scale.js"') }],
+    ['/_astro/scale.js', { sources: [lazy[1]], ...moduleImports('') }],
+  ]);
+  const check = () => checkScripts(page, path, expectations(product, 'production', path), assets);
+  assert.equal(check().length, 3);
+  assets.set('/_astro/read.js', {
+    entry,
+    sources: [entry],
+    ...moduleImports('import "./shared.js"; import("./draw.js")'),
+  });
+  assets.set('/_astro/shared.js', { sources: [shared], ...moduleImports('') });
+  assert.equal(check().length, 4);
+  assets.set('/_astro/read.js', { entry, sources: [entry, shared], ...moduleImports('import "./draw.js"') });
+  assert.throws(check, /guide.*expected sources.*plot.ts/);
+  for (const target of ['https://other.example/draw.js', './missing.js']) {
+    assets.set('/_astro/read.js', {
+      entry,
+      sources: [entry, shared],
+      ...moduleImports(`import "${target}"`),
+    });
+    assert.throws(check, /external import|missing import/);
+  }
+  assert.throws(() => moduleImports('import(target)'), /Expected a local module URL/);
 });
 
 test('native POST needs no module, and a different module cannot stand in for the enhancement', () => {
@@ -320,16 +383,26 @@ test('native POST needs no module, and a different module cannot stand in for th
   const page = expectations({ form }, 'preview', path);
   assert.deepEqual(checkScripts(load(html), path, page), []);
   const enhanced = expectations({ form: { ...form, enhanced: true } }, 'preview', path);
-  assert.throws(() => checkScripts(load(html), path, enhanced), /request\/ expected modules \[form\]/);
+  assert.throws(() => checkScripts(load(html), path, enhanced), /request\/ expected modules.*contact.astro/);
   const other = '<script src="/_astro/note.js" type="module"></script>';
-  const assets = new Map([['/_astro/note.js', inspectModule('panel.showModal()')]]);
+  const assets = new Map([['/_astro/note.js', { entry: 'src/site/Panel.astro' }]]);
+  for (const expected of [enhanced, page]) {
+    assert.throws(
+      () => checkScripts(load(html + other), path, expected, assets),
+      /expected modules.*Panel.astro/,
+    );
+  }
+});
+
+test('a report cannot authorize changed JavaScript at the same URL', () => {
+  const product = examples.find(example => example.name === 'dialog');
+  const build = `${product.root}/production`;
+  const [chunk] = moduleReport(build).values();
+  const code = read(build, chunk.url);
+  verifyModule(chunk, chunk.url, code);
   assert.throws(
-    () => checkScripts(load(html + other), path, enhanced, assets),
-    /expected modules \[form\], found \[dialog\]/,
-  );
-  assert.throws(
-    () => checkScripts(load(html + other), path, page, assets),
-    /expected modules \[\], found \[dialog\]/,
+    () => verifyModule(chunk, chunk.url, code + 'console.log("showModal")'),
+    /differs from build report/,
   );
 });
 
