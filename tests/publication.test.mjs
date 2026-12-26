@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
 import { load } from 'cheerio';
 import { fixtureTime, modes } from './products.ts';
 
@@ -27,7 +28,7 @@ function build(cwd, mode, time, error) {
       CONTENT_BUILD_TIME: time,
     },
   });
-  const log = result.stdout + result.stderr;
+  const log = stripVTControlCharacters(result.stdout + result.stderr);
   assert.equal(result.status, error ? 1 : 0, result.error?.message ?? log);
   if (error) return assert.match(log, error);
   assert.doesNotMatch(log, /Invalid content reference/);
