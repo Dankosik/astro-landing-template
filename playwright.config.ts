@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { formEnv } from './tests/products.ts';
+import { formEnv, scriptEnv } from './tests/products.ts';
 import { exampleServers, serverFor, servers, unconfigured } from './tests/servers';
 
 export default defineConfig({
@@ -25,9 +25,7 @@ export default defineConfig({
         PRODUCTION_HOST: production ? '127.0.0.1' : '',
         ...formEnv(form, mode),
         EXTRA_FORM_PATHS: example?.form ? '/de/anfrage/ /de/anfrage/index.html' : '',
-        ...(example?.scripts.length
-          ? { SCRIPT_PATHS: example.scripts.flatMap((path: string) => [path, `${path}index.html`]).join(' ') }
-          : {}),
+        ...scriptEnv(example?.scripts ?? server.dialogs),
         REFERRER_POLICY: example?.form ? 'no-referrer' : 'strict-origin-when-cross-origin',
         EVENT_ACTION: production && example?.collector ? `${origin}/api/event` : '',
         EVENT_UPSTREAM: production && example?.collector ? `127.0.0.1:${example.collector}` : '',

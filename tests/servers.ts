@@ -1,10 +1,10 @@
 import { examples, modes, products } from './products.ts';
 
 const firstPort = 4391;
-export const servers = products.flatMap(({ name, root, form }, product) =>
+export const servers = products.flatMap(({ name, root, form, dialogs }, product) =>
   modes.map((mode, profile) => {
     const port = firstPort + modes.length * product + profile;
-    return { name, mode, form, root: `${root}/${mode}`, port, origin: `http://127.0.0.1:${port}` };
+    return { name, mode, form, dialogs, root: `${root}/${mode}`, port, origin: `http://127.0.0.1:${port}` };
   }),
 );
 
