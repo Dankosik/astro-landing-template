@@ -30,13 +30,14 @@ const feedback = {
   class="mt-6 space-y-5"
   data-messages={JSON.stringify(feedback)}
 >
-  {action.endsWith('/enquiries') && <input type="hidden" name="lang" value={locale} />}
+  {import.meta.env.PUBLIC_FIRST_PARTY && <input type="hidden" name="lang" value={locale} />}
   <div>
     <label for="email">{copy.email}</label>
     <input
       id="email"
       name="email"
       type="email"
+      maxlength="254"
       autocomplete="email"
       required
       aria-describedby="email-error"
@@ -46,7 +47,14 @@ const feedback = {
   <div>
     <label for="message">{copy.message}</label>
     <p id="hint">{copy.hint}</p>
-    <textarea id="message" name="message" rows="4" required aria-describedby="hint message-error"></textarea>
+    <textarea
+      id="message"
+      name="message"
+      rows="4"
+      maxlength="2000"
+      required
+      aria-describedby="hint message-error"
+    ></textarea>
     <p class="text-rose-900" id="message-error"></p>
   </div>
   <p id="recovery">{copy.recovery}</p>

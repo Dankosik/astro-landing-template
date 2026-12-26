@@ -19,7 +19,7 @@ const others = translation?.variants.filter((variant) => variant.locale !== loca
 
 <Document
   language={translation?.language ?? 'en-GB'}
-  alternates={translation?.alternates}
+  alternates={translation?.alternates ?? {}}
   title={`${title} · Fieldwork`}
   description={description}
   indexable={isIndexable(Astro.url.pathname)}

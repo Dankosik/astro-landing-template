@@ -33,7 +33,7 @@
     font-weight: 700;
   }
 
-  #contact input,
+  #contact input[type="email"],
   #contact textarea {
     display: block;
     margin-top: 0.5rem;
