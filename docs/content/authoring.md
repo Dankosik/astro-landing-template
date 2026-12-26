@@ -83,8 +83,14 @@ Run `pnpm build:fixtures editorial portfolio` to compare both examples. Open the
 
 1. Follow [replacement](../replacing.md). Replace `src/pages/` and `src/site/` with the chosen example’s `pages/` and `site/`, keeping [robots.txt.ts](../../src/pages/robots.txt.ts) and `src/platform/`. Replace the root `public/` with the example’s `public/`. Remove obsolete downloads and branding.
 2. Copy the example’s `content.config.ts` and `content/` into `src/`. Keep the relative media paths. The schema defines valid fields, the product query selects records and resolves relationships, and the pages choose URLs and presentation. Read [publishing](publishing.md) before adding private material. Anything in `public/` ships even if no page links to it.
-3. Keep the existing `site` entry in [products.ts](../../tests/products.ts). Adapt the [product assertions](../replacing.md) for your reader’s journey, discovery policy and sharing data. Keep a check against source records so a missing page can be detected even when every remaining link works.
+3. Keep the existing `site` entry in [products.ts](../../tests/products.ts). Adapt the [product assertions](../replacing.md) for your reader’s journey, discovery policy and sharing data. Start from the [journal](../../tests/editorial.spec.ts) or [portfolio](../../tests/portfolio.spec.ts) journey, targeting the `site` servers. Leave fixture tests pointed at their own builds.
 4. Run `pnpm build:fixtures site` for a quick look, then [verify the copy](../replacing.md#verify-the-copy). Check the first affected source and field on a schema error. For a broken reference, compare the ID with the target source and check its visibility. For a missing listing, check both the detail page and the links in the specific group.
+
+## Check what readers can find
+
+The [source checks](../../tests/content.test.mjs) read records independently of the pages. Adapt the relevant assertions in `tests/product.test.mjs` to your IDs, relationships and listing markup. Use the [file and link checks](../../tests/content.mjs) with the site's source in `src/` and output in `.checks/preview/` and `.checks/production/`. Compare expected URLs with both the emitted files and each list of links. A missing article can otherwise disappear from the archive and sitemap together while every remaining link still works.
+
+Try adding a record with its media, changing its title, then hiding it. Check the original URL, reverse links, sitemap and generated assets at each step. For a dated site use the same test instant for the build and your expectations. The examples’ fixed clock applies only to fixtures.
 
 To return to a single page, remove collection consumers, `src/content.config.ts`, `src/content/` and obsolete public files. Update the product tests. Keep the home, error page, indexing policy, robots endpoint and dependencies used by retained fixtures. Rebuild and inspect both profiles for stale URLs, assets and requests.
 
