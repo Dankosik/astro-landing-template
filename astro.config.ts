@@ -7,7 +7,7 @@ import { isIndexable } from './src/site/indexing';
 const site = productionOrigin(process.env.SITE_ENV, process.env.SITE_ORIGIN);
 
 export default defineConfig({
-  site,
+  ...(site && { site }),
   output: 'static',
   trailingSlash: 'always',
   compressHTML: true,

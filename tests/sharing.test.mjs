@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import sharp from 'sharp';
-import { products } from './products.mjs';
+import { products } from './products.ts';
 
 async function checkArtwork($, root, route) {
   const image = $('head meta[property="og:image"]');

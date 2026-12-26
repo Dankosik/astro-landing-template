@@ -32,6 +32,7 @@ for (const { mode, origin } of servers.filter(server => server.name === 'media')
           const candidates = await Promise.all(
             img.srcset.split(',').map(async entry => {
               const [path, descriptor] = entry.trim().split(/\s+/);
+              if (!path || !descriptor) throw new Error(`Invalid image candidate: ${entry}`);
               const resource = new Image();
               resource.src = path;
               await resource.decode();

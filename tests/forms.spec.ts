@@ -1,10 +1,10 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { fixtureForm } from './products.mjs';
-import { startReceiver } from './receiver.mjs';
-import { formServer, unconfigured } from './servers';
+import { fixtureForm } from './products.ts';
+import { startReceiver } from './receiver.ts';
+import { serverFor, unconfigured } from './servers';
 
-const production = formServer('production').origin;
-const preview = formServer('preview').origin;
+const production = serverFor('forms', 'production').origin;
+const preview = serverFor('forms', 'preview').origin;
 const email = 'reader+test@example.org';
 const message = 'Repair a 20 × 30 cm book & cover?';
 
@@ -56,9 +56,10 @@ async function fill(page: Page, origin = production) {
 }
 
 function checkPost(receiver: Receiver, origin: string, enhanced: boolean, accepted: number) {
+  const [request] = receiver.requests;
+  if (!request) throw new Error('Expected a form submission');
   expect(receiver.observed).toBe(1);
   expect(receiver.accepted).toBe(accepted);
-  const [request] = receiver.requests;
   expect(request).toMatchObject({ origin, enhanced });
   expect([...new URLSearchParams(request.body)]).toEqual([
     ['email', email],
@@ -81,7 +82,7 @@ for (const scripts of ['off', 'blocked', 'on']) {
       }
     });
 
-    for (const mode of ['accepted', 'rejected', 'html', 'lost-after']) {
+    for (const mode of ['accepted', 'rejected', 'html', 'lost-after'] as const) {
       test(`production ${mode}`, async ({ page, live, sandbox }) => {
         live.mode = mode;
         const button = await fill(page);
@@ -140,7 +141,7 @@ for (const scripts of ['off', 'blocked', 'on']) {
       ['alternate host', production.replace('127.0.0.1', 'localhost')],
       ['missing host', unconfigured.origin],
       ['misrouted preview', preview],
-    ]) {
+    ] as const) {
       test(`${label} blocks the protected recipient`, async ({ page, live, sandbox }) => {
         const button = await fill(page, origin);
         // Deliberately break the preview HTML without changing the host's policy.
@@ -188,7 +189,7 @@ for (const mode of [
   'delayed',
   'limited',
   'no-cors',
-]) {
+] as const) {
   test(`enhanced ${mode} preserves input`, async ({ page, live, context }) => {
     const button = await fill(page);
     if (mode === 'offline') await context.setOffline(true);

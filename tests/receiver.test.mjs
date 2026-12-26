@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { submitForm } from '../src/platform/forms/formcarry.ts';
-import { startReceiver } from './receiver.mjs';
+import { startReceiver } from './receiver.ts';
 
 const origin = 'http://127.0.0.1:4391';
 const fields = { email: 'alex+test@example.invalid', message: 'A & B = 2 ☕' };

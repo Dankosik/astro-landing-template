@@ -1,6 +1,6 @@
 # Browser checks
 
-Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399. It loads the preview and production files for every [product](../tests/products.mjs) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
+Follow [local setup](development/contributing.md), then run `pnpm check` and `pnpm test:browser`. Playwright starts Caddy on loopback ports 4391–4399. It loads the preview and production files for every [product](../tests/products.ts) and a second copy of the form production build without a configured host. The [delivery checks](delivery.md) also exercise HTTP headers separately.
 
 The automated target is the Chromium bundled with the locked Playwright version. The examples require native links, keyboard access and a download. Their automated checks use Chromium's layout shift and largest contentful paint observations. No product brief establishes a wider browser matrix. Choose additional engines and devices from the adopting site's audience. Physical iOS, Android, Firefox, Safari, assistive technology and real browser zoom remain unverified.
 
@@ -12,7 +12,7 @@ The automated target is the Chromium bundled with the locked Playwright version.
 
 ## Managed form journey
 
-After `pnpm check`, run `pnpm test:browser tests/forms.spec.ts`. Each scenario starts fresh [receivers](../tests/receiver.mjs) as needed on ports 4410 (preview) and 4411 (production stand-in). No account or credentials are used. The counts below are POSTs observed and records accepted by that test receiver.
+After `pnpm check`, run `pnpm test:browser tests/forms.spec.ts`. Each scenario starts fresh [receivers](../tests/receiver.ts) as needed on ports 4410 (preview) and 4411 (production stand-in). No account or credentials are used. The counts below are POSTs observed and records accepted by that test receiver.
 
 | Reply | JavaScript off | Module blocked | Module running | POSTs / accepted per run |
 | --- | --- | --- | --- | --- |
@@ -29,16 +29,16 @@ The same suite submits from preview and checks that the protected receiver sees 
 
 After [adding the site form](building-a-landing.md#add-one-managed-form), keep the product journey in `tests/product.spec.ts`. The `contact` profile reserves ports 4412 and 4413 for the site's preview and production stand-in. Keep tests using those ports sequential within the file. The [fixture suite](../tests/forms.spec.ts) can run alongside it.
 
-Use the site's [server](../tests/servers.ts) for each profile. The [receiver](../tests/receiver.mjs) needs the page's actual origin for CORS. Start it before navigation and close it even if an assertion fails. This example assumes the quote page's fields and confirmation text. Adapt the selectors and expected outcome to the product. If the fields change, adapt the receiver's expected body for the site while preserving the fixture's validation.
+Use the site's [server](../tests/servers.ts) for each profile. The [receiver](../tests/receiver.ts) needs the page's actual origin for CORS. Start it before navigation and close it even if an assertion fails. This example assumes the quote page's fields and confirmation text. Adapt the selectors and expected outcome to the product. If the fields change, adapt the receiver's expected body for the site while preserving the fixture's validation.
 
 ```ts
 import { expect, test } from '@playwright/test';
-import { startReceiver } from './receiver.mjs';
+import { startReceiver } from './receiver.ts';
 import { servers } from './servers';
 
 for (const { name, mode, origin, form } of servers) {
   if (name !== 'site') continue;
-  if (!form) throw new Error('Declare the site form in tests/products.mjs');
+  if (!form) throw new Error('Declare the site form in tests/products.ts');
   test(`${mode} accepts one enquiry`, async ({ page }) => {
     const action = mode === 'preview' ? form.preview : form.production;
     const receiver = await startReceiver({ origin, port: Number(new URL(action).port) });

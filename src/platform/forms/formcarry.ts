@@ -43,7 +43,7 @@ export async function submitForm(
       redirect: 'error',
       signal,
     });
-    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
     if (type !== 'application/json') return { status: 'uncertain' };
     return classify(response.status, await response.json(), fields);
   } catch {

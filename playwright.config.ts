@@ -1,11 +1,16 @@
 import { defineConfig } from '@playwright/test';
-import { formEnv } from './tests/products.mjs';
-import { servers, unconfigured } from './tests/servers';
+import { formEnv } from './tests/products.ts';
+import { serverFor, servers, unconfigured } from './tests/servers';
 
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  use: { baseURL: servers[0].origin, browserName: 'chromium' },
+  forbidOnly: !!process.env.CI,
+  use: {
+    baseURL: serverFor('site', 'preview').origin,
+    browserName: 'chromium',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
+  },
   webServer: [...servers, unconfigured].map(({ mode, form, root, port, origin }) => ({
     command: 'caddy run --config deploy/Caddyfile',
     url: `${origin}/`,

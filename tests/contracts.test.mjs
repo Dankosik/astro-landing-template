@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { contact, fixtureForm, products } from './products.mjs';
+import { contact, fixtureForm, products } from './products.ts';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');

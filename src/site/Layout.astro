@@ -28,7 +28,7 @@ const website =
   description={description}
   indexable={!error && isIndexable(Astro.url.pathname)}
   shareImage={{ asset: artwork, alt: 'A vermilion sun above layers of blue mountain peaks' }}
-  jsonLd={website}
+  {...(website && { jsonLd: website })}
   skipLabel="Skip to content"
 >
   <link slot="head" rel="icon" href="/mark.svg" type="image/svg+xml" />
