@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import sharp from 'sharp';
-import { products } from './products.ts';
+import { examples, products } from './products.ts';
 
 async function checkArtwork($, root, route) {
   const image = $('head meta[property="og:image"]');
@@ -44,7 +44,7 @@ async function checkArtwork($, root, route) {
   }
 }
 
-for (const { name, root } of products) {
+for (const { name, root } of [...products, ...examples]) {
   for (const mode of ['preview', 'production']) {
     test(`${name} ${mode} sharing agrees with discovery and local artwork`, async () => {
       const build = `${root}/${mode}`;

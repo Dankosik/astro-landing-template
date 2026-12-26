@@ -1,0 +1,67 @@
+---
+import { messages } from './copy';
+import Submission from './Submission.astro';
+
+interface Props {
+  locale: 'en' | 'de';
+}
+
+const { locale } = Astro.props;
+const copy = messages[locale];
+const action = import.meta.env.PUBLIC_ACTION;
+if (!action) throw new Error('Provide PUBLIC_ACTION for the local enquiry receiver.');
+const { pending, accepted, rejected, rateLimited, uncertain } = copy;
+const feedback = {
+  fields: { email: copy.emailError, message: copy.messageError },
+  pending,
+  accepted,
+  reference: import.meta.env.PUBLIC_FIRST_PARTY ? copy.reference : undefined,
+  rejected,
+  rateLimited,
+  uncertain,
+};
+---
+
+<h1>{copy.enquiryTitle}</h1>
+<p>{copy.demo}</p>
+<form
+  id="contact"
+  action={action}
+  method="post"
+  class="mt-6 space-y-5"
+  data-messages={JSON.stringify(feedback)}
+>
+  {import.meta.env.PUBLIC_FIRST_PARTY && <input type="hidden" name="lang" value={locale} />}
+  <div>
+    <label for="email">{copy.email}</label>
+    <input
+      id="email"
+      name="email"
+      type="email"
+      maxlength="254"
+      autocomplete="email"
+      required
+      aria-describedby="email-error"
+    />
+    <p class="text-rose-900" id="email-error"></p>
+  </div>
+  <div>
+    <label for="message">{copy.message}</label>
+    <p id="hint">{copy.hint}</p>
+    <textarea
+      id="message"
+      name="message"
+      rows="4"
+      maxlength="2000"
+      required
+      aria-describedby="hint message-error"
+    ></textarea>
+    <p class="text-rose-900" id="message-error"></p>
+  </div>
+  <p id="recovery">{copy.recovery}</p>
+  <button class="action" type="submit" aria-describedby="recovery">
+    {copy.submit}
+  </button>
+  <p role="status" class="font-medium"></p>
+</form>
+<Submission />

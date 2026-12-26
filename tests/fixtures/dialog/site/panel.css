@@ -1,0 +1,28 @@
+dialog {
+  background: #fffaf0;
+  color: #233531;
+  margin: auto;
+  width: min(94%, 31rem);
+  max-height: 88dvh;
+  padding: clamp(0.75rem, 4vw, 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: #17241ed6;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog button {
+  display: block;
+  padding: 0.4em 0.75em;
+  color: white;
+  background: #165943;
+  cursor: pointer;
+}
+
+dialog button:focus-visible {
+  outline-color: #165943;
+}

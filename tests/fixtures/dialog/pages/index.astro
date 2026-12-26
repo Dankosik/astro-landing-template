@@ -1,0 +1,31 @@
+---
+import Layout from '../site/Layout.astro';
+import { price, visit } from '../site/notes';
+import Panel from '../site/Panel.astro';
+---
+
+<Layout title="Fern Yard · Garden plans" description="Plan a small garden with a local planting designer.">
+  <p class="font-bold">Fern Yard</p>
+  <h1>A planting plan for your garden</h1>
+  <p>Spend a morning with our designer and leave the guesswork out of your next nursery trip.</p>
+  <p>
+    <a href="/notes/#visit" data-dialog="visit">
+      What happens on a visit?
+    </a>
+  </p>
+  <p>
+    <a href="/notes/#price" data-dialog="price">
+      Check the price
+    </a>
+  </p>
+  <h2>Before we arrive</h2>
+  <p>Collect any photos of the garden in full bloom.</p>
+  <p>
+    <a href="/notes/#visit" data-dialog="visit">
+      Review the visit plan
+    </a>
+  </p>
+  <a href="/faq/">Common questions</a>
+  <Panel note={visit} close="Close" />
+  <Panel note={price} close="Close" />
+</Layout>

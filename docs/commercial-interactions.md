@@ -1,6 +1,6 @@
 # Commercial interactions
 
-The reference site uses a direct download. A product can opt into a [Formcarry adapter](../src/platform/forms/formcarry.ts) on a form page. The [loopback receiver](../tests/receiver.ts) exists only for tests. The template supplies no live destination, tracker or consent store.
+The reference site uses a direct download. A product can opt into a [Formcarry adapter](../src/platform/forms/formcarry.ts) or operate a [first-party receiver](receiver.md). The [Formcarry stand-in](../tests/receiver.ts) exists only for tests. No live destination or tracking is enabled by default.
 
 ## Choose the smallest useful contract
 
@@ -45,6 +45,8 @@ Keep the native POST usable on the prerendered page. Announce status changes and
 A pending state can prevent double clicks. If retries must be safe, agree with the receiver on who creates the stable identifier, which payload it binds, how long the receiver remembers it and what concurrent attempts return. Never switch recipients automatically after an ambiguous result.
 
 ## Privacy and attribution
+
+The [implementation guide](privacy.md) describes the two permission categories, a Plausible adapter and optional campaign fields. Use the selectable [form enhancement](../src/platform/forms/form.ts) to add approved fields at submission and count only a fresh acceptance. Keep the existing [managed entry point](../src/platform/forms/enhance.ts) when no additional behavior is needed.
 
 Keep third-party requests, preconnects, cookies and event buffering off by default. A product chooses providers, permitted fields, purposes and consent requirements for its audience. Never forward a raw URL, referrer or form payload as analytics metadata. Page-local attribution disappears on a full navigation. Do not promise first-touch attribution across pages without an explicit design.
 

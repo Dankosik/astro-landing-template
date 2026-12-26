@@ -1,7 +1,7 @@
 import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { servers } from './servers';
+import { exampleServers, servers } from './servers';
 
 async function observe(page: Page, url: string, status = 200, enhanced = false) {
   const problems: string[] = [];
@@ -41,7 +41,11 @@ async function observe(page: Page, url: string, status = 200, enhanced = false) 
   return problems;
 }
 
-for (const { name, mode, root, origin, form } of servers) {
+// The integrated site includes both languages, the optional controls and dialog.
+for (const { name, mode, root, origin, form } of [
+  ...servers,
+  ...exampleServers.filter(s => s.name === 'integrated'),
+]) {
   for (const file of globSync('**/*.html', { cwd: root }).sort()) {
     const path = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
     const url = new URL(path, origin).href;
@@ -49,7 +53,12 @@ for (const { name, mode, root, origin, form } of servers) {
     test.describe(`${name} ${mode} ${path}`, () => {
       for (const width of [320, 390, 768, 1440]) {
         test(`resources, reflow and keyboard access at ${width}px`, async ({ page }) => {
-          const problems = await observe(page, url, status, form?.path === path);
+          const problems = await observe(
+            page,
+            url,
+            status,
+            name === 'integrated' ? status === 200 : form?.path === path,
+          );
           const reduce = width === 320 || width === 768;
           await page.setViewportSize({ width, height: 850 });
           await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });

@@ -1,0 +1,15 @@
+<script>
+  import { firstParty } from '../platform/forms/first-party';
+  import { enhanceForm } from '../platform/forms/form';
+  import { submitForm } from '../platform/forms/formcarry';
+  import { extraFields, onAccepted } from './permissions';
+
+  const form = document.querySelector<HTMLFormElement>('#contact');
+  if (form?.dataset.messages) {
+    enhanceForm(form, JSON.parse(form.dataset.messages), {
+      submit: import.meta.env.PUBLIC_FIRST_PARTY ? firstParty() : submitForm,
+      extraFields,
+      onAccepted,
+    });
+  }
+</script>

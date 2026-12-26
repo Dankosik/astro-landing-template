@@ -1,0 +1,14 @@
+---
+import type { Note } from './notes';
+
+interface Props {
+  note: Note;
+}
+
+const { note } = Astro.props;
+---
+
+<h2 id={note.id + '-title'}>{note.title}</h2>
+{note.paragraphs.map((paragraph) => (
+  <p>{paragraph}</p>
+))}

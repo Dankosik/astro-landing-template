@@ -1,0 +1,62 @@
+---
+interface Props {
+  locale: 'en' | 'de';
+}
+
+const copy = {
+  en: {
+    title: 'What happens on the planning call?',
+    body: 'We’ll ask who needs to be in the room and what decision they need to make. Bring one example of a question the team hasn’t settled yet.',
+    close: 'Close',
+  },
+  de: {
+    title: 'Wie läuft das Planungsgespräch ab?',
+    body: 'Wir besprechen, wer dabei sein sollte und welche Entscheidung ansteht. Bringen Sie eine Frage mit, die Ihr Team bisher offen gelassen hat.',
+    close: 'Schließen',
+  },
+}[Astro.props.locale];
+---
+
+<p class="mt-6">
+  <a href="#planning" data-dialog="call">
+    {copy.title}
+  </a>
+</p>
+<p id="planning" tabindex="-1" class="mt-3">
+  {copy.body}
+</p>
+<dialog id="call" aria-labelledby="call-title">
+  <button type="button" class="action" data-close>
+    {copy.close}
+  </button>
+  <h2 class="my-4 text-xl font-bold" id="call-title">
+    {copy.title}
+  </h2>
+  <p>{copy.body}</p>
+</dialog>
+
+<script>
+  import { enhanceDialogs } from '../platform/dialog/enhance';
+
+  enhanceDialogs();
+</script>
+
+<style>
+  #planning:not(:target) {
+    display: none;
+  }
+
+  dialog {
+    margin: auto;
+    width: min(94%, 28rem);
+    padding: clamp(0.75rem, 5vw, 2rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: #142d27c9;
+  }
+</style>

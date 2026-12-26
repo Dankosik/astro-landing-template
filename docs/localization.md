@@ -1,0 +1,17 @@
+# Translated static pages
+
+The [consultancy example](../tests/fixtures/consultancy/) serves English at `/` and `/contact/`, German at `/de/` and `/de/anfrage/`, and an English-only article at `/notes/`. Each URL serves the requested language even when the browser prefers another. A visitor can switch languages using ordinary links with scripts disabled.
+
+## Add a language
+
+1. Keep the existing public paths. Add a path for the new language to each translated topic in [the product mapping](../tests/fixtures/consultancy/site/indexing.ts). Use unique root-relative directory paths with a trailing slash. Keep a single-language article as a regular Astro page outside that mapping. Choose which paths to index in the same file.
+2. Supply a locale key, a canonical language tag such as `de-DE`, the language's own name and all required messages in [the product copy](../tests/fixtures/consultancy/site/copy.ts). Include titles, descriptions, skip links, labels, validation and recovery. Update product components that explicitly accept the supported languages. Translate optional controls when enabled. Have a speaker review the result.
+3. Use [translations](../src/platform/localization/translations.ts) at build time. It validates required messages and counterparts. Feed the resulting paths to Astro's `getStaticPaths` as in [the page template](../tests/fixtures/consultancy/pages/%5B...route%5D.astro). Render each page in its own language. The [layout](../tests/fixtures/consultancy/site/Layout.astro) uses `variants` for visible links and passes `language` and `alternates` to [Document](../src/platform/assembly/Document.astro).
+4. Choose the fallback locale. English supplies `x-default` in this example. Each published pair includes itself and its counterpart in the head with absolute URLs. Each translation has its own canonical URL. An excluded variant can still be visited but is omitted from discovery. The official sitemap uses the same indexing policy. Preview and errors publish no alternates.
+5. For a translated form, allow the same recipient on both documents. With the [reference host](delivery.md), set `FORM_PATH=/contact/` and `EXTRA_FORM_PATHS="/de/anfrage/ /de/anfrage/index.html"`. The [form](../tests/fixtures/consultancy/site/Enquiry.astro) embeds only the current language's feedback in HTML. The browser owns native constraint prompts. The managed provider owns its native response pages, so check its language options separately. The example's managed test receiver responds in English.
+
+## Verify and retire
+
+Run `pnpm check` and `pnpm test:browser tests/localization.spec.ts`. The [artifact checks](../tests/localization.test.mjs) compare both directions of each pair, the sitemap, preview and single-language controls. A disposable build removes a German message to verify the diagnostic. Chromium exercises keyboard navigation and real loopback POSTs. These checks cannot establish search engine indexing or a live provider's behavior.
+
+To retire a locale, remove its entries from the mapping, copy, navigation and form permissions together. Choose a remaining fallback before removing the old one. Preserve all remaining URLs. Keep a retired address available until the product owner chooses a replacement or withdrawal policy. Redirect only to a genuine replacement. For a single language, use ordinary files such as `index.astro` and `contact.astro`, pass `language` directly to Document and omit `alternates`, the switcher and the catalog. No translation module runs in the browser.

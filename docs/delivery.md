@@ -47,6 +47,22 @@ Keep the two environments separate. Never set the preview variable to a live end
 
 If delivery fails, remove the form permissions and restore the previous matching site and policy together. Existing tabs can retain the old document. Disable the endpoint at the provider if submissions must stop immediately.
 
+## Enable optional document and proxy routes
+
+Use only trusted deployment values. Leave unused settings unset. The [test configuration](../playwright.config.ts) shows concrete loopback examples. `PUBLIC_*` values in the [fixture builder](../tests/build.ts) are visible in generated files. For a real site, derive allowed origins and destinations from the approved environment. Do not copy test ports or the example domain.
+
+| Setting | Scope |
+| --- | --- |
+| `SCRIPT_PATHS` | Space-separated document paths for local modules, including explicit indexes, such as `/ /index.html /de/ /de/index.html`. This alone allows no form or collector. |
+| `EXTRA_FORM_PATHS` | Additional documents that share the form action. Include each directory path and its explicit index, as in [translated pages](localization.md). Keep them separate from `SCRIPT_PATHS`. |
+| `REFERRER_POLICY` | Use `no-referrer` throughout campaign journeys. The default site keeps its original policy. |
+| `EVENT_ACTION`, `EVENT_UPSTREAM` | Exact public same-origin URL ending in `/api/event` and the trusted collector upstream. The production host permits that connection on the selected script and form pages. Use HTTPS for a remote upstream. |
+| `FORM_ACTION`, `RECEIVER_UPSTREAM` | For [durable acceptance](receiver.md), set the exact public same-origin URL ending in `/enquiries` and the receiver's private address. For managed forms leave the upstream unset. |
+
+Both proxy routes require POST, `Sec-Fetch-Site: same-origin`, the production hostname, the corresponding action and an upstream. These browser checks cannot authenticate callers. Terminate TLS at a trusted edge, preserve Host and Fetch Metadata, and apply request limits. The reference routes drop cookies, authorization and referrer headers before forwarding. The event route also removes Origin and strips response cookies. Review the [provider data flow](privacy.md), including user agent and client IP. When another proxy precedes Caddy, validate forwarding and trust settings there before relying on counts.
+
+Leave both production actions and upstreams unset on preview. Use an isolated preview form action where needed. On rollback close the affected routes, restore matching pages and permissions, then check old tabs and both hostnames. Preserve the [receiver database and recovery window](receiver.md#operate-and-recover) when changing code or destinations.
+
 ## Verify the host
 
 After `pnpm run build:fixtures`, run these from the repository root. The first requires native Caddy. The second requires a running local Docker engine.

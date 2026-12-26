@@ -1,0 +1,50 @@
+@import "tailwindcss" source(none);
+@import "../platform/assembly/base.css";
+
+@source "../pages";
+@source "../platform/assembly";
+
+@layer base {
+  body {
+    background: #fffaf0;
+    color: #233531;
+    font:
+      1.125rem / 1.55 Georgia,
+      serif;
+    overflow-wrap: anywhere;
+    padding: 8vh 6%;
+  }
+
+  main {
+    max-width: 35rem;
+    margin-inline: auto;
+  }
+
+  h1,
+  h2 {
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: clamp(2.25rem, 7vw, 4rem);
+  }
+
+  h2 {
+    font-size: 1.65rem;
+    margin-block-start: 1.5rem;
+  }
+
+  p,
+  details {
+    margin-block: 1.25rem;
+  }
+
+  a,
+  summary {
+    color: #165943;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
