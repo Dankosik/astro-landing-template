@@ -1,6 +1,7 @@
 import { defineCollection, reference } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { publicEntries } from './platform/content/publicEntries';
 
 const text = z.string().trim().min(1);
 const page = { title: text, description: text, alt: text };
@@ -12,7 +13,10 @@ const services = defineCollection({
 });
 
 const projects = defineCollection({
-  loader: glob({ base: './src/content/projects', pattern: '*/index.md', generateId: folder }),
+  loader: publicEntries(
+    glob({ base: './src/content/projects', pattern: '*/index.md', generateId: folder }),
+    ({ draft }) => draft === false,
+  ),
   schema: ({ image }) =>
     z.object({
       ...page,

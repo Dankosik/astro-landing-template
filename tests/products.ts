@@ -1,4 +1,5 @@
 export const modes = ['preview', 'production'] as const;
+export const fixtureTime = '2098-12-31T23:59:59Z';
 type Mode = (typeof modes)[number];
 
 function testForm(port: number) {

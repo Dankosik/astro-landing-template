@@ -7,3 +7,5 @@ topics: [ink, paper]
 ---
 
 We pulled a comb across the bath to stretch the carmine dots into feathers.
+
+![Carmine feathers in a marbling bath](./feathers.svg)

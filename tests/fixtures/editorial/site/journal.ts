@@ -1,16 +1,15 @@
 import { getCollection } from 'astro:content';
 
 export async function journal() {
-  const [entries, authors, topics] = await Promise.all([
+  const [published, authors, topics] = await Promise.all([
     getCollection('articles'),
     getCollection('authors'),
     getCollection('topics'),
   ]);
 
-  const now = Date.now();
-  const published = entries
-    .filter(({ data }) => !data.draft && Date.parse(data.published) <= now)
-    .sort((a, b) => Date.parse(b.data.published) - Date.parse(a.data.published) || (a.id < b.id ? -1 : 1));
+  published.sort(
+    (a, b) => Date.parse(b.data.published) - Date.parse(a.data.published) || (a.id < b.id ? -1 : 1),
+  );
 
   const articles = published.map(entry => {
     const { author, topics: subjects, related } = entry.data;
@@ -24,7 +23,7 @@ export async function journal() {
         if (!topic) throw new Error(`${entry.id}: missing topics entry "${id}"`);
         return topic;
       }),
-      related: related.flatMap(({ id }) => published.filter(item => item.id === id)),
+      related: related.flatMap(id => published.filter(item => item.id === id)),
     };
   });
 

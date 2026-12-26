@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, rmSync } from 'node:fs';
-import { examples, modes, products } from './products.ts';
+import { examples, fixtureTime, modes, products } from './products.ts';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 
@@ -16,6 +16,7 @@ for (const product of builds) {
   const example = examples.find(candidate => candidate === product);
   if (selected.length && !selected.includes(name)) continue;
   const fixture = name !== 'site';
+  const env = { ...process.env };
   if (fixture) {
     rmSync(root, { recursive: true, force: true });
     for (const path of [
@@ -32,6 +33,7 @@ for (const product of builds) {
     cpSync(`${source}/site`, `${root}/src/site`, { recursive: true });
     const lint = ['src/site'];
     if (existsSync(`${source}/content.config.ts`)) {
+      env.CONTENT_BUILD_TIME = fixtureTime;
       cpSync(`${source}/content.config.ts`, `${root}/src/content.config.ts`);
       lint.push('src/content.config.ts');
     }
@@ -43,7 +45,7 @@ for (const product of builds) {
     }
     if (example?.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
     cpSync(`${source}/public`, `${root}/public`, { recursive: true });
-    execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit' });
+    execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit', env });
     // Fixture imports need the copied platform and Astro's generated collection types.
     execFileSync('oxlint', ['--no-ignore=vcs', ...lint], { cwd: root, stdio: 'inherit' });
   }
@@ -54,7 +56,7 @@ for (const product of builds) {
       cwd: fixture ? root : '.',
       stdio: 'inherit',
       env: {
-        ...process.env,
+        ...env,
         SITE_ENV: mode,
         SITE_ORIGIN: mode === 'production' ? 'https://landing.example' : '',
         PUBLIC_ACTION: product.form?.[mode] ?? '',

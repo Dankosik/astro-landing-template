@@ -15,7 +15,7 @@ function required<T extends { id: string }>(
 export async function portfolio() {
   const services = await getCollection('services');
   const specialists = await getCollection('specialists');
-  const projects = await getCollection('projects', ({ data }) => !data.draft);
+  const projects = await getCollection('projects');
   services.sort((a, b) => a.id.localeCompare(b.id));
   projects.sort((a, b) => a.id.localeCompare(b.id));
 
