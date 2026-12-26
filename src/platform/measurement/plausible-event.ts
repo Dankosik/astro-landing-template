@@ -1,4 +1,4 @@
-export interface Site {
+export interface EventContext {
   origin: string | undefined;
   domain: string;
   locale: string;
@@ -7,15 +7,15 @@ export interface Site {
 }
 
 const eventProps = {
-  'CTA Click': ({ page, locale, cta }: Site) => ({ page, locale, cta }),
-  'Lead Accepted': ({ page, locale }: Site) => ({ page, locale }),
+  'CTA Click': ({ page, locale, cta }: EventContext) => ({ page, locale, cta }),
+  'Lead Accepted': ({ page, locale }: EventContext) => ({ page, locale }),
 };
 
 export type EventName = keyof typeof eventProps;
 
 // https://plausible.io/docs/events-api. Only project configured identifiers.
-export async function postEvent(site: Site, name: EventName, signal: AbortSignal) {
-  const { origin, domain, page } = site;
+export async function postEvent(context: EventContext, name: EventName, signal: AbortSignal) {
+  const { origin, domain, page } = context;
   if (!origin || typeof name !== 'string' || !Object.hasOwn(eventProps, name)) return;
   await fetch(`${origin}/api/event`, {
     method: 'POST',
@@ -24,7 +24,7 @@ export async function postEvent(site: Site, name: EventName, signal: AbortSignal
       name,
       domain,
       url: `https://${domain}/${encodeURIComponent(page)}`,
-      props: eventProps[name](site),
+      props: eventProps[name](context),
     }),
     mode: 'same-origin',
     credentials: 'omit',

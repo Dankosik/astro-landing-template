@@ -1,22 +1,25 @@
 import { currentConsent, observeConsent } from '../consent/decisions.ts';
-import type { EventName, Site } from './plausible-event.ts';
+import type { EventContext, EventName, postEvent } from './plausible-event.ts';
 
-export function measure(site: Site) {
-  let activation: AbortController | undefined;
-  let send: typeof import('./plausible-event.ts').postEvent | undefined;
+interface Activation {
+  controller: AbortController;
+  send?: typeof postEvent;
+}
 
-  if (site.origin === location.origin) {
+export function measure(context: EventContext) {
+  let active: Activation | undefined;
+
+  if (context.origin === location.origin) {
     observeConsent(({ analytics }) => {
       if (!analytics) {
-        activation?.abort();
-        activation = undefined;
-        send = undefined;
-      } else if (!activation) {
-        activation = new AbortController();
-        const { signal } = activation;
+        active?.controller.abort();
+        active = undefined;
+      } else if (!active) {
+        const current: Activation = { controller: new AbortController() };
+        active = current;
         void import('./plausible-event.ts')
           .then(adapter => {
-            if (!signal.aborted && currentConsent().analytics) send = adapter.postEvent;
+            if (active === current && currentConsent().analytics) current.send = adapter.postEvent;
           })
           .catch(() => {
             // Blocking the optional module leaves the form and links intact.
@@ -26,8 +29,8 @@ export function measure(site: Site) {
   }
 
   return (event: EventName) => {
-    if (!send || !activation || !currentConsent().analytics) return;
-    void send(site, event, activation.signal).catch(() => {
+    if (!active?.send || !currentConsent().analytics) return;
+    void active.send(context, event, active.controller.signal).catch(() => {
       // Best effort only. Never retry a submission because reporting failed.
     });
   };
