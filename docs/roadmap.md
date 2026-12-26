@@ -2,7 +2,15 @@
 
 Read this when continuing work on the foundation. The [vision](vision.md) defines the product. The [architecture](architecture/README.md) defines the boundaries. Validate the current checkout before relying on any capability.
 
-Use the [proposed direction for the next iteration](architecture/product-direction.md) to choose work and define acceptance criteria. The proposal does not change availability.
+The [product direction](architecture/product-direction.md) explains how to choose work. The [visitor trials](#visitor-trials) tested its acceptance criteria.
+
+## Visitor trials
+
+On 26 December 2026 two independent copies of `6a25789` met the [local adoption criteria](architecture/product-direction.md#how-to-judge-the-result). Both kept the platform and shared checks unchanged. In Chromium, two signup links reached the same intercepted destination without scripts. The studio used a dialog and a form on separate pages. Native and enhanced submissions recovered from rejection. When the local receiver accepted a request but dropped its reply, the enhanced form kept both fields and reported uncertainty.
+
+Earlier controls caught a duplicate ID, a wrong destination at either booking link and an undeclared dialog. Moving and then [removing the dialog](dialog.md#verify-or-remove) restored static delivery while preserving the fallback links. The text example stayed script-free throughout.
+
+Keep the current boundaries. The builders found no missing guide step. Product CSS fixed a clipped focus ring. In a blind AI review, both demonstrations became clear after scrolling. To [check comprehension](browser.md#review-the-visitor-journey), product teams should ask a new reader to describe the audience, promise, evidence and next step on a phone and compare the answers with the brief. Human comprehension, live delivery and conversion remain unverified. The trials had no matched timing baseline.
 
 ## Current starting point
 
