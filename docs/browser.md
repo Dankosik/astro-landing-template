@@ -24,11 +24,11 @@ Three local runs on macOS with Chromium 161 and Caddy 2.11.9 produced the follow
 
 | Page | Width | HTML | CSS | JS | Fonts | Images | Largest paint | Shift |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| Site | 390 | 1603 | 3719 | 0 | 36932 | 1802 | SVG, 60–192 | 0.00038 |
-| Site | 1440 | 1603 | 3719 | 0 | 36932 | 1802 | SVG, 48 | 0.00037 |
-| Text | 390 | 803 | 2117 | 0 | 0 | 0 | Heading, 28–32 | 0 |
-| Text | 1440 | 803 | 2117 | 0 | 0 | 0 | Heading, 28–40 | 0 |
-| Media | 390 | 1268 | 2669 | 0 | 36932 | 8440 | WebP, 28–40 | 0 |
-| Media | 1440 | 1268 | 2669 | 0 | 36932 | 27270 | WebP, 32–56 | 0.00019 |
+| Site | 390 | 1607 | 3719 | 0 | 36932 | 1802 | SVG, 48–72 | 0.00038 |
+| Site | 1440 | 1607 | 3719 | 0 | 36932 | 1802 | SVG, 48–64 | 0.00037 |
+| Text | 390 | 805 | 2117 | 0 | 0 | 0 | Heading, 24–52 | 0 |
+| Text | 1440 | 805 | 2117 | 0 | 0 | 0 | Heading, 32–40 | 0 |
+| Media | 390 | 1271 | 2673 | 0 | 36932 | 8440 | WebP, 32–44 | 0 |
+| Media | 1440 | 1271 | 2673 | 0 | 36932 | 27270 | WebP, 32–40 | 0.00019 |
 
 These are local observations. Content, compression, font timing and machine load can change the results. The short window cannot establish full-visit CLS or visitor performance. Keep numerical budgets product-specific and justify them with repeated evidence.
