@@ -16,8 +16,8 @@ test('caption markup round-trips through JSON-LD without creating nodes or runni
   await expect(page.locator('script')).toHaveCount(1);
   const data = await page
     .locator('head script[type="application/ld+json"]')
-    .evaluate(el => JSON.parse(el.textContent));
-  expect(data.description).toContain(caption);
+    .evaluate((el): unknown => JSON.parse(el.textContent));
+  expect(data).toHaveProperty('description', expect.stringContaining(caption));
   await expect(page.locator('#injected')).toHaveCount(0);
   expect(await page.evaluate(() => 'injected' in window)).toBe(false);
 });

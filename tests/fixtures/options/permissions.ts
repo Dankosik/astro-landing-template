@@ -1,18 +1,21 @@
 import { attribution } from '../platform/attribution/campaign';
 import { measure } from '../platform/measurement/plausible';
 
-const origin = import.meta.env.PUBLIC_ORIGIN;
-const mode = import.meta.env.PUBLIC_ATTRIBUTION;
+const configuredOrigin: unknown = import.meta.env.PUBLIC_ORIGIN;
+const origin = typeof configuredOrigin === 'string' ? configuredOrigin : undefined;
+const mode: unknown = import.meta.env.PUBLIC_ATTRIBUTION;
+const recipient: unknown = import.meta.env.PUBLIC_ACTION;
 
-export const extraFields = mode
-  ? attribution({
-      origin,
-      recipient: import.meta.env.PUBLIC_ACTION,
-      mode,
-      lifetime: 30 * 60_000,
-      fields: { utm_source: ['newsletter'], utm_medium: ['email'], utm_campaign: ['spring', 'summer'] },
-    })
-  : undefined;
+export const extraFields =
+  (mode === 'page' || mode === 'tab') && typeof recipient === 'string'
+    ? attribution({
+        origin,
+        recipient,
+        mode,
+        lifetime: 30 * 60_000,
+        fields: { utm_source: ['newsletter'], utm_medium: ['email'], utm_campaign: ['spring', 'summer'] },
+      })
+    : undefined;
 
 function analytics() {
   const cta = document.querySelector('[data-cta="enquiry"]');

@@ -24,6 +24,17 @@ export function campaignFields(search: string, policy: Policy): Fields | undefin
   return result;
 }
 
+function approvedFields(value: unknown, policy: Policy): value is Fields {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const entries: [string, unknown][] = Object.entries(value);
+  return (
+    entries.length === Object.keys(policy).length &&
+    entries.every(
+      ([key, item]) => typeof item === 'string' && Object.hasOwn(policy, key) && policy[key]?.includes(item),
+    )
+  );
+}
+
 export function attribution({ origin, recipient, mode, lifetime, fields }: Options) {
   if (origin !== location.origin) return () => ({});
 
@@ -48,20 +59,13 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
       'expires' in touch &&
       typeof touch.expires === 'number' &&
       'fields' in touch &&
-      touch.fields &&
-      typeof touch.fields === 'object'
+      approvedFields(touch.fields, fields)
     ) {
       const remaining = touch.expires - Date.now();
-      const values = Object.entries(touch.fields);
-      if (
-        remaining > 0 &&
-        remaining <= lifetime &&
-        values.length === Object.keys(fields).length &&
-        values.every(([key, value]) => Object.hasOwn(fields, key) && fields[key]?.includes(value))
-      ) {
+      if (remaining > 0 && remaining <= lifetime) {
         window.clearTimeout(timer);
         timer = window.setTimeout(clear, remaining);
-        return Object.fromEntries(values);
+        return { ...touch.fields };
       }
     }
     clear();

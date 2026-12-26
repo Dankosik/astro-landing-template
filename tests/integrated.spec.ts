@@ -63,7 +63,7 @@ function records(db: DatabaseSync) {
   return db
     .prepare('SELECT payload FROM enquiries ORDER BY rowid')
     .all()
-    .map(row => JSON.parse(String(row.payload)));
+    .map((row): unknown => JSON.parse(String(row.payload)));
 }
 
 async function submit(page: Page, message = enquiry.message) {
@@ -102,13 +102,16 @@ test('German validation, new acceptance, counted replay and reply lost after com
   await submit(page);
   const response = await accepted;
   expect(response.headers()['cache-control']).toContain('no-store');
-  const first = await response.json();
-  expect(first.replayed).toBe(false);
+  const first: unknown = await response.json();
+  if (!first || typeof first !== 'object' || !('reference' in first) || typeof first.reference !== 'string') {
+    throw new Error('Missing enquiry reference');
+  }
+  expect(first).toHaveProperty('replayed', false);
   await expect(status).toContainText('angenommen');
   await expect(status).toContainText(first.reference);
   expect(records(db)).toEqual([{ ...enquiry, ...campaign }]);
   await expect.poll(() => collector.requests.length).toBe(1);
-  expect(collector.requests.map(r => JSON.parse(r.body))).toEqual([
+  expect(collector.requests.map((r): unknown => JSON.parse(r.body))).toEqual([
     {
       name: 'Lead Accepted',
       domain: 'consultancy.example',
@@ -142,7 +145,7 @@ test('German validation, new acceptance, counted replay and reply lost after com
         headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' },
       });
       expect(committed.status()).toBe(200);
-      expect((await committed.json()).replayed).toBe(false);
+      expect(await committed.json()).toHaveProperty('replayed', false);
       await route.abort();
     },
     { times: 1 },
@@ -153,10 +156,37 @@ test('German validation, new acceptance, counted replay and reply lost after com
   expect(records(db)).toHaveLength(2);
   const recovered = page.waitForResponse('**/enquiries');
   await page.locator('#contact button').click();
-  expect((await (await recovered).json()).replayed).toBe(true);
+  expect(await (await recovered).json()).toHaveProperty('replayed', true);
   await expect(status).toContainText('angenommen');
   expect(records(db)).toHaveLength(2);
   expect(collector.requests).toHaveLength(1);
+});
+
+test('a failed intent key leaves the enquiry editable until the visitor retries', async ({ page, db }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.goto('/contact/');
+  await page.evaluate(() => {
+    const generate = crypto.randomUUID.bind(crypto);
+    crypto.randomUUID = () => {
+      crypto.randomUUID = generate;
+      throw new Error('Key generation unavailable');
+    };
+  });
+  await submit(page);
+  const status = page.locator('#contact [role=status]');
+  await expect(status).toContainText('can’t confirm');
+  await expect(page.locator('#email')).toHaveValue(enquiry.email);
+  await expect(page.locator('#message')).toHaveValue(enquiry.message);
+  await expect(page.locator('#email')).toBeEditable();
+  await expect(page.locator('#message')).toBeEditable();
+  const button = page.locator('#contact button');
+  await expect(button).toBeEnabled();
+  expect(records(db)).toEqual([]);
+  await button.press('Enter');
+  await expect(status).toContainText('accepted');
+  expect(records(db)).toEqual([enquiry]);
+  expect(errors).toEqual([]);
 });
 
 test('withdrawing marketing, then analytics, preserves the base action', async ({ page, db, collector }) => {

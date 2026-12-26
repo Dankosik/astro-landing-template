@@ -69,6 +69,7 @@ test('conflicts and field rejections are distinct from ambiguous replies', async
     [200, { ...accepted, reference: '' }],
     [200, { ...accepted, errors: ['email'] }],
     [422, { status: 'rejected', fields: ['unknown'] }],
+    [422, { status: 'rejected', fields: ['email', ['message']] }],
   ]) {
     receiver.status = status;
     receiver.reply = reply;

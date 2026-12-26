@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { fixtureForm } from './products.ts';
 import { startReceiver } from './receiver.ts';
 import { serverFor, unconfigured } from './servers';
@@ -67,6 +67,46 @@ function checkPost(receiver: Receiver, origin: string, enhanced: boolean, accept
   ]);
 }
 
+const outcomes = [
+  { mode: 'accepted', feedback: 'accepted', heading: 'Submission accepted', accepted: 1 },
+  { mode: 'rejected', feedback: 'rejected', heading: 'Check your email address', accepted: 0 },
+  { mode: 'html', feedback: 'can’t confirm', heading: 'Maintenance', accepted: 0 },
+  { mode: 'lost-after', feedback: 'can’t confirm', heading: null, accepted: 1 },
+] as const;
+type Scenario = (typeof outcomes)[number];
+
+async function checkEnhanced(page: Page, button: Locator, { mode, feedback }: Scenario) {
+  await button.press('Enter');
+  await expect(page.getByRole('status')).toContainText(feedback);
+  const success = mode === 'accepted';
+  await expect(page.locator('#email')).toHaveValue(success ? '' : email);
+  await expect(page.locator('#message')).toHaveValue(success ? '' : message);
+  await expect(button).toBeEnabled();
+  await expect(page.locator('#message')).toBeEditable();
+  if (mode === 'rejected') {
+    await expect(page.locator('#email')).toBeFocused();
+    await expect(page.locator('#email')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#email')).toHaveAccessibleDescription(/Check the email/);
+    await page.locator('#email').fill('other@example.org');
+    await expect(page.locator('#email')).not.toHaveAttribute('aria-invalid', 'true');
+  }
+}
+
+async function checkNative(page: Page, button: Locator, { mode, heading }: Scenario) {
+  if (heading === null) {
+    const failed = page.waitForEvent('requestfailed', r => r.method() === 'POST');
+    await button.press('Enter');
+    expect((await failed).isNavigationRequest()).toBe(true);
+    return;
+  }
+  await button.press('Enter');
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  if (mode === 'rejected') await expect(page.locator('body')).toContainText('Go back');
+  await page.goBack();
+  await expect(page).toHaveURL(production + fixtureForm.path);
+  await expect(button).toBeEnabled();
+}
+
 for (const scripts of ['off', 'blocked', 'on']) {
   test.describe(`scripts ${scripts}`, () => {
     test.use({ javaScriptEnabled: scripts !== 'off' });
@@ -82,49 +122,15 @@ for (const scripts of ['off', 'blocked', 'on']) {
       }
     });
 
-    for (const mode of ['accepted', 'rejected', 'html', 'lost-after'] as const) {
-      test(`production ${mode}`, async ({ page, live, sandbox }) => {
-        live.mode = mode;
+    for (const scenario of outcomes) {
+      test(`production ${scenario.mode}`, async ({ page, live, sandbox }) => {
+        live.mode = scenario.mode;
         const button = await fill(page);
         if (scripts === 'blocked') expect(blocked).toBe(1);
-        const status = page.getByRole('status');
-        await expect(status).toHaveText('');
-        const lost = mode === 'lost-after';
-        const failed =
-          !enhanced && lost ? page.waitForEvent('requestfailed', r => r.method() === 'POST') : undefined;
-        await button.press('Enter');
-        if (enhanced) {
-          const success = mode === 'accepted';
-          await expect(status).toContainText(
-            success ? 'accepted' : mode === 'rejected' ? 'rejected' : 'can’t confirm',
-          );
-          await expect(page.locator('#email')).toHaveValue(success ? '' : email);
-          await expect(page.locator('#message')).toHaveValue(success ? '' : message);
-          await expect(button).toBeEnabled();
-          await expect(page.locator('#message')).toBeEditable();
-          if (mode === 'rejected') {
-            await expect(page.locator('#email')).toBeFocused();
-            await expect(page.locator('#email')).toHaveAttribute('aria-invalid', 'true');
-            await expect(page.locator('#email')).toHaveAccessibleDescription(/Check the email/);
-            await page.locator('#email').fill('other@example.org');
-            await expect(page.locator('#email')).not.toHaveAttribute('aria-invalid', 'true');
-          }
-        } else if (failed) {
-          expect((await failed).isNavigationRequest()).toBe(true);
-        } else {
-          const heading =
-            mode === 'accepted'
-              ? 'Submission accepted'
-              : mode === 'rejected'
-                ? 'Check your email address'
-                : 'Maintenance';
-          await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-          if (mode === 'rejected') await expect(page.locator('body')).toContainText('Go back');
-          await page.goBack();
-          await expect(page).toHaveURL(production + fixtureForm.path);
-          await expect(button).toBeEnabled();
-        }
-        checkPost(live, production, enhanced, Number(mode === 'accepted' || lost));
+        await expect(page.getByRole('status')).toHaveText('');
+        if (enhanced) await checkEnhanced(page, button, scenario);
+        else await checkNative(page, button, scenario);
+        checkPost(live, production, enhanced, scenario.accepted);
         expect(sandbox.observed).toBe(0);
       });
     }

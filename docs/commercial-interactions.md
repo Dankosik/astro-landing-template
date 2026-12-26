@@ -44,6 +44,8 @@ Keep the native POST usable on the prerendered page. Announce status changes and
 
 A pending state can prevent double clicks. If retries must be safe, agree with the receiver on who creates the stable identifier, which payload it binds, how long the receiver remembers it and what concurrent attempts return. Never switch recipients automatically after an ambiguous result.
 
+If preparing or sending the request throws or rejects, the enhancement restores editing and reports uncertainty. It never retries automatically. An optional `onAccepted` callback runs only after a fresh confirmation. A callback failure is reported separately and leaves the confirmed result intact.
+
 ## Privacy and attribution
 
 The [implementation guide](privacy.md) describes the two permission categories, a Plausible adapter and optional campaign fields. Use the selectable [form enhancement](../src/platform/forms/form.ts) to add approved fields at submission and count only a fresh acceptance. Keep the existing [managed entry point](../src/platform/forms/enhance.ts) when no additional behavior is needed.
