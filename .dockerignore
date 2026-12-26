@@ -1,5 +1,7 @@
 **
 !dist/
 !dist/**
-!deploy/
+dist/**/.env
+dist/**/.env.*
+dist/**/.checks
 !deploy/Caddyfile

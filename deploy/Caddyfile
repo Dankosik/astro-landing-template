@@ -26,7 +26,7 @@
 	@documents not path /_astro/*
 	header @documents Cache-Control "no-cache"
 
-	@errorPage path /404 /404/ /404.html
+	@errorPage path /404 /404/ /404.html /404.html/
 	error @errorPage 404
 	file_server
 	handle_errors 404 {
@@ -34,6 +34,8 @@
 		header Cache-Control "no-store"
 		header X-Robots-Tag "noindex, nofollow"
 		rewrite * /404.html
-		file_server
+		file_server {
+			disable_canonical_uris
+		}
 	}
 }

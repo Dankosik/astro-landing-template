@@ -29,13 +29,26 @@ docker build -f deploy/Dockerfile -t landing-local .
 docker run --rm -p 127.0.0.1:8080:8080 landing-local
 ```
 
-This local example intentionally omits the production host. The container runs a static server without Node. Set the public host in the runtime environment only for an authorized rollout.
+This local example intentionally omits the production host. The container runs as UID 10001 and serves `/srv/site` without Node. The build context admits the Caddyfile and distribution, excluding `.env`, `.env.*` and `.checks` under the distribution. Inspect the complete build before packaging. The filter cannot catch credentials embedded in generated files.
+
+## Verify the host
+
+After `pnpm run build:fixtures`, run these from the repository root. The first requires native Caddy. The second requires a running local Docker engine.
+
+```sh
+node --test tests/delivery.test.mjs
+DELIVERY_CONTAINER=1 node --test tests/delivery.test.mjs
+```
+
+The tests use disposable copies under `.checks/` and loopback HTTP. Native Caddy uses port 4491 for each site in sequence. Docker packages the site's preview and production copies, checks the running user and served tree, then runs the same HTTP checks on ephemeral ports. Both test a preview with no public host, a preview accidentally allowed by the host and a production build on two hostnames. The checks replace files in the disposable copies to verify revalidation. No step writes to the normal `dist/`.
+
+To update Caddy, review the [official image](https://hub.docker.com/_/caddy) and release notes. Set `version` to the chosen release and run `docker buildx imagetools inspect "caddy:${version}-alpine"`. Update the version in [the tool pins](../.tool-versions) and the tag and top-level multi-platform digest in [the Dockerfile](../deploy/Dockerfile) together. Rerun both checks with the new versions.
 
 ## What another host must provide
 
-* Serve directory indexes and return the error document with status 404 for missing content. Keep errors out of caches. Avoid a catch-all rewrite to the homepage.
-* Revalidate documents and stable asset names. Reserve long immutable caching for fingerprinted assets.
-* Apply the response policy to pages and errors. Keep the allowed resource origins and actions as narrow as the selected site requires. Check the actual responses through the edge, including alternate hostnames.
+* Serve directory indexes and redirect missing trailing slashes while preserving the path and query. Return the error document with status 404, `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow` for direct error URLs and missing files, including missing assets.
+* Revalidate documents and stable names with `Cache-Control: no-cache` and validators that change with the content. Reserve `/_astro/` for fingerprinted assets. Successful responses there can be immutable for one year.
+* Match the [reference response policy](../deploy/Caddyfile) on documents, assets, redirects and errors. It allows local styles, images and fonts and blocks executable scripts, embedding and form submissions. Reject alternate hosts or add the noindex header to all their responses. Keep the public host in the cache key so indexing headers cannot leak across hosts.
 * Keep preview destinations, analytics and secrets separate from production. Deploy only the intended build directory. Ensure no host feature injects tracking scripts or rewrites the published HTML.
 
 ## Release and recovery
