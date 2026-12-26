@@ -36,7 +36,8 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
 export function firstParty(): Submit | undefined {
   if (!crypto.randomUUID) return;
   let intent: { action: string; payload: string; key: string } | undefined;
-  return async (action, fields, signal, attribution) => {
+  return async (action, fields, signal, extraFields) => {
+    // Campaign consent can change between retries of the same enquiry.
     const body = new URLSearchParams(fields);
     body.sort();
     const payload = body.toString();
@@ -44,7 +45,7 @@ export function firstParty(): Submit | undefined {
       intent = { action, payload, key: crypto.randomUUID() };
     }
     const { key } = intent;
-    const result = await postForm(action, { ...attribution, ...fields }, signal, classify, {
+    const result = await postForm(action, { ...extraFields, ...fields }, signal, classify, {
       mode: 'same-origin',
       headers: { 'Idempotency-Key': key },
     });

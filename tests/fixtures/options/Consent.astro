@@ -71,8 +71,8 @@ const copy = {
 </style>
 
 <script>
+  import { clearTabCampaign } from '../platform/attribution/tab';
   import { observeConsent, startConsent } from '../platform/consent/decisions';
-  import { removeFromTab } from '../platform/consent/session';
 
   const controls = document.querySelector<HTMLFieldSetElement>('#consent');
   const analytics = controls?.querySelector<HTMLInputElement>('#analytics');
@@ -86,7 +86,7 @@ const copy = {
         import.meta.env.PUBLIC_ATTRIBUTION === 'tab' &&
         import.meta.env.PUBLIC_ORIGIN === location.origin
       ) {
-        removeFromTab('campaign');
+        clearTabCampaign();
       }
       analytics.checked = choice.analytics;
       marketing.checked = choice.marketing;
