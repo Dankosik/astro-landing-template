@@ -75,6 +75,7 @@ for (const mode of modes) {
        }
        export const GET = ({ props }) => new Response(readFileSync(props.file));`,
     );
+    let previousLatest;
     for (const time of [fixtureTime, boundary, after, fixtureTime]) {
       const files = build(cwd, mode, time);
       absent(files, 'Speckled amber overrun', 'We saved the trimmed edges', '/articles/offcuts/');
@@ -84,6 +85,11 @@ for (const mode of modes) {
       assert.equal(files.has('/marbling.txt'), visible, time);
       if (!visible) {
         absent(files, phrase, image, document, 'Carmine tide ledger', '/articles/marbling/');
+        const archive = load(files.get('/archive/index.html'));
+        const latest = archive('ol[aria-label="Articles"] h2 a').first().attr('href');
+        assert.ok(latest);
+        previousLatest ??= latest;
+        assert.equal(latest, previousLatest);
         continue;
       }
       const detail = files.get('/articles/marbling/index.html');
@@ -94,9 +100,10 @@ for (const mode of modes) {
         assert.ok(files.get(`${path}index.html`).includes('href="/articles/marbling/"'), path);
       }
       const proofing = load(files.get('/articles/proofing/index.html'));
-      for (const list of ['Related articles', 'Adjacent articles']) {
-        assert.equal(proofing(`nav[aria-label="${list}"] a[href="/articles/marbling/"]`).length, 1, list);
-      }
+      assert.equal(proofing('nav[aria-label="Related articles"] a[href="/articles/marbling/"]').length, 1);
+      const neighbor = load(files.get(`${previousLatest}index.html`));
+      assert.equal(neighbor('a[rel=prev]').attr('href'), '/articles/marbling/');
+      assert.equal(load(detail)('a[rel=next]').attr('href'), previousLatest);
       if (mode === 'production') assert.ok(files.get('/sitemap-0.xml').includes('/articles/marbling/'));
     }
   });
