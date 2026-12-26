@@ -8,7 +8,18 @@ The automated target is the Chromium bundled with the locked Playwright version.
 
 * [Shared checks](../tests/site.spec.ts) discover HTML from each build. They check image decoding, horizontal overflow, the visible skip-link outline and keyboard focus transfer to the main landmark at widths 320, 390, 768 and 1440. At 320 they repeat the overflow check with 200% root text. At 320 and 768 they request reduced motion and check for running animations after loading. The other widths keep normal motion.
 * Listeners installed before navigation report uncaught exceptions, failed requests, HTTP errors, console errors and content policy violations. Only the expected error document and its 404 console diagnostic are exempt. A control deliberately triggers an image policy block, a missing image and an exception. Axe runs separately on ordinary pages and the nested error response.
-* Keep the actual action in the product tests. The [text example](../tests/text.spec.ts) follows its link by keyboard with JavaScript disabled. Playwright fulfills the reserved destination locally. This proves navigation only.
+* Keep the actual action in the product tests. With JavaScript disabled, the [text example](../tests/text.spec.ts) follows both booking links by keyboard and also tests pointer activation on a narrow screen. Playwright fulfills the reserved destination locally. This proves navigation only.
+
+## Review the visitor journey
+
+Keep the shared checks above. Use the local build, synthetic data and intercepted destinations or loopback receivers for this product review.
+
+1. **Capture a first impression.** Show the phone-sized page to someone unfamiliar with the brief. Before giving hints or showing expected results, ask “Who is this for? What does it promise? What on the page supports that claim? What do you expect to happen next?” Save their words, then compare them with the brief. Keep these judgments separate from browser results.
+2. **Find layout changes.** Resize slowly and inspect the product’s CSS for media and container queries. Note where labels wrap, columns stack or actions move. Check just below, at and just above each transition. Repeat with realistic long labels and enlarged text.
+3. **Try every placement.** Scroll both ways, especially past sticky controls if present. Tab forward and back. Check that the focus ring and label stay visible. Activate by keyboard, then separately by pointer. Repeat with scripts disabled where a native fallback is promised.
+4. **Follow the outcome.** Preserve the Network log from load through activation. Check destinations, requests and responses for surprises. Force a failure such as a local refusal, follow the recovery instructions and verify the retry. A click alone proves neither acceptance nor a conversion rate.
+
+Record the route, preview or production build, viewport, browser, emulation or physical device, text size, script state, action label and placement, input, expected result and actual destination or error. Report missing coverage. Even with zero horizontal overflow, record what covered the control, at which scroll position and which input failed. Save a screenshot and retest after removing the obstruction.
 
 ## Optional capabilities
 
