@@ -1,30 +1,35 @@
 import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Response, test } from '@playwright/test';
+import { inspectModule } from './modules.ts';
+import { expectations } from './products.ts';
 import { exampleServers, serverFor, servers } from './servers';
 
-// The integrated site includes both languages, the optional controls and dialog.
-const sites = [...servers, ...exampleServers.filter(s => s.name === 'integrated')];
+const sites = [...servers, ...exampleServers];
 
 async function visit(page: Page, server: (typeof sites)[number], path: string, status = 200) {
   const problems: string[] = [];
-  const { origin, form, dialogs } = server;
+  const { origin, mode } = server;
   const url = new URL(path, origin).href;
-  const dialog = dialogs?.includes(path);
-  const enhanced = server.name === 'integrated' ? status === 200 : form?.path === path || dialog;
-  let scriptLoaded = false;
+  const { action, entries, imports } = expectations(server, mode, path);
+  const scripts: Response[] = [];
   await page.route(
     target => target.origin !== origin,
     route => route.abort(),
   );
   page.on('request', request => {
-    if (new URL(request.url()).origin !== origin || (request.resourceType() === 'script' && !enhanced)) {
+    const type = request.resourceType();
+    if (
+      new URL(request.url()).origin !== origin ||
+      (type === 'script' && !entries.length) ||
+      ['fetch', 'xhr'].includes(type)
+    ) {
       problems.push(`unexpected ${request.resourceType()} ${request.url()}`);
     }
   });
   page.on('requestfailed', request => problems.push(`${request.failure()?.errorText} ${request.url()}`));
   page.on('response', response => {
-    if (response.ok() && response.request().resourceType() === 'script') scriptLoaded = true;
+    if (response.ok() && response.request().resourceType() === 'script') scripts.push(response);
     if (response.status() < 400) return;
     if (response.url() === url && response.request().isNavigationRequest() && response.status() === status)
       return;
@@ -47,7 +52,14 @@ async function visit(page: Page, server: (typeof sites)[number], path: string, s
     });
   });
   expect((await page.goto(url))?.status()).toBe(status);
-  if (dialog) expect(scriptLoaded, `Missing dialog script on ${url}`).toBe(true);
+  const forms = page.locator('form');
+  await expect(forms).toHaveCount(Number(Boolean(action)));
+  if (action) {
+    await expect(forms).toHaveJSProperty('action', action);
+    await expect(forms).toHaveJSProperty('method', 'post');
+  }
+  const loaded = await Promise.all(scripts.map(async response => inspectModule(await response.text()).role));
+  expect(loaded.sort(), `Loaded modules on ${url}`).toEqual([...entries, ...imports].sort());
   return problems;
 }
 

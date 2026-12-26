@@ -8,7 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
-import { examples, formEnv, products, scriptEnv } from './products.ts';
+import { examples, expectations, formPaths, hostEnv, products } from './products.ts';
 
 const container = process.env.DELIVERY_CONTAINER === '1';
 const production = 'landing.example';
@@ -81,9 +81,9 @@ async function request(port, host, path, etag) {
   return { status: res.statusCode, headers: res.headers, body: await buffer(res) };
 }
 
-const sites = [...products, ...examples.filter(example => example.name === 'dialog')];
-for (const { name, root, form, dialogs = [] } of sites) {
-  if (container && name !== 'site' && !form && !dialogs.length) continue;
+for (const product of [...products, ...examples]) {
+  const { name, root, form, dialogs = [], consent = [], collector, referrerPolicy } = product;
+  if (container && name !== 'site' && !form && !dialogs.length && !consent.length) continue;
   for (const [mode, configured] of [
     ['preview', ''],
     ['preview', production],
@@ -94,7 +94,7 @@ for (const { name, root, form, dialogs = [] } of sites) {
       const dir = mkdtempSync('.checks/delivery-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
       cpSync(source, `${dir}/dist`, { recursive: true });
-      const env = { ...formEnv(form, mode), ...scriptEnv(dialogs) };
+      const env = hostEnv(product, mode, `https://${production}`);
       const server = container
         ? dockerServer(t, dir, source, configured, env)
         : await nativeServer(t, dir, configured, env);
@@ -120,7 +120,7 @@ for (const { name, root, form, dialogs = [] } of sites) {
         return [`/${path}`, file];
       });
       assert.ok(files.includes('index.html') && files.includes('404.html'));
-      for (const page of form ? [...dialogs, form.path] : dialogs)
+      for (const page of [...formPaths(product), ...dialogs, ...consent])
         assert.ok(
           routes.some(([path]) => path === page),
           page,
@@ -132,18 +132,27 @@ for (const { name, root, form, dialogs = [] } of sites) {
           assert.equal(actual, status, label);
           assert.equal(headers['cache-control'], cache, label);
           const page = path.replace(/\/index\.html$/, '/');
-          const enabled =
-            form && form.path === page && (mode === 'production' ? host === configured : !configured);
-          let policy = status === 200 && dialogs.includes(page) ? localScripts : csp;
+          const { action, dialog, controls } = expectations(product, mode, page);
+          const live = mode === 'production' && host === configured;
+          const enabled = status === 200 && action && (live || !configured);
+          const independent = status === 200 && (dialog || (controls && !action));
+          const event = live && collector ? `https://${production}/api/event` : undefined;
+          let policy = independent ? localScripts : csp;
           if (enabled) {
+            // Caddy permits connect-src and script-src even for an unenhanced POST.
             policy = localScripts.replace(
               "form-action 'none'",
-              `form-action ${form[mode]}; connect-src ${form[mode]}`,
+              `form-action ${action}; connect-src ${action}`,
             );
           }
+          if (event && (enabled || independent)) policy += enabled ? ` ${event}` : `; connect-src ${event}`;
           assert.equal(headers['content-security-policy'], policy, label);
           assert.equal(headers['permissions-policy'], 'camera=(), microphone=(), geolocation=()', label);
-          assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', label);
+          assert.equal(
+            headers['referrer-policy'],
+            referrerPolicy ?? 'strict-origin-when-cross-origin',
+            label,
+          );
           assert.equal(headers['x-content-type-options'], 'nosniff', label);
           const protectedHost = host !== configured || status === 404;
           assert.equal(headers['x-robots-tag'], protectedHost ? 'noindex, nofollow' : undefined, label);

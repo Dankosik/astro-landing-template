@@ -13,7 +13,7 @@ for (const name of selected) {
 }
 for (const product of builds) {
   const { name, source, root } = product;
-  const example = 'port' in product ? product : undefined;
+  const example = examples.find(candidate => candidate === product);
   if (selected.length && !selected.includes(name)) continue;
   const fixture = name !== 'site';
   if (fixture) {

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { contact, examples, fixtureForm, modes, products } from './products.ts';
+import { inspectModule } from './modules.ts';
+import { contact, examples, expectations, fixtureForm, formPaths, modes, products } from './products.ts';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
@@ -54,19 +55,12 @@ function checkDocument($, path) {
   assert.equal(invalid.length, 0, `${path} has missing image attributes or conflicting loading hints`);
 }
 
-function checkDialogAssets(build, files, dialogs, assets) {
-  for (const route of dialogs) {
-    assert.ok(files.has(`${route.slice(1)}index.html`), `${build} missing dialog route ${route}`);
-  }
-  const modules = new Set();
-  for (const [path, code] of assets) {
-    if (code.includes('showModal')) modules.add(`/${path}`);
-  }
-  assert.equal(modules.size > 0, dialogs.length > 0, `${build} dialog assets disagree with declared routes`);
-  return modules;
-}
-
-function checkScripts($, path, { action, controls, dialog = false, dialogModules } = {}) {
+function checkScripts(
+  $,
+  path,
+  { action, controls, dialog = false, entries = [], imports = [], lazy = [] } = {},
+  assets = new Map(),
+) {
   assert.equal(
     $('astro-island, [formaction], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=modulepreload]')
       .length,
@@ -75,24 +69,49 @@ function checkScripts($, path, { action, controls, dialog = false, dialogModules
   );
   assert.equal($('form').length, Number(Boolean(action)), `${path} unexpected form count`);
   assert.equal($('dialog').length > 0, dialog, `${path} unexpected dialog markup`);
-  const scripts = $('script[src]').toArray();
-  assert.equal(
-    scripts.length,
-    Number(Boolean(action)) + (controls ? 2 : 0) + Number(dialog),
-    `${path} unexpected script count`,
-  );
+  assert.equal($('#consent').length, Number(Boolean(controls)), `${path} unexpected consent controls`);
   if (action) {
     assert.equal($('form').attr('action'), action, `${path} wrong recipient`);
     assert.equal($('form').attr('method')?.toLowerCase(), 'post', path);
   }
-  const openers = [];
-  for (const script of scripts) {
+  const sources = [];
+  for (const script of $('script[src]').toArray()) {
     const src = $(script).attr('src');
     assert.equal($(script).attr('type'), 'module', path);
     assert.match(src, /^\/_astro\/[^/]+\.js$/, path);
-    if (dialogModules?.has(src)) openers.push(src);
+    assert.ok(assets.has(src), `${path} missing module ${src}`);
+    sources.push(src);
   }
-  assert.equal(openers.length, Number(dialog), `${path} unexpected dialog module count`);
+  const roles = sources.map(src => assets.get(src).role);
+  assert.deepEqual(
+    roles.sort(),
+    entries.toSorted(),
+    `${path} expected modules [${entries}], found [${roles}]`,
+  );
+  const dependencies = new Set();
+  const deferred = new Set();
+  const used = new Set(sources);
+  for (const src of used) {
+    const dependency = (specifier, targets) => {
+      const url = new URL(specifier, origin + src);
+      assert.equal(url.origin, origin, `${path} external import from ${src}`);
+      assert.ok(assets.has(url.pathname), `${path} missing import ${specifier} from ${src}`);
+      targets.add(url.pathname);
+      used.add(url.pathname);
+    };
+    for (const specifier of assets.get(src).imports) dependency(specifier, dependencies);
+    for (const specifier of assets.get(src).lazy) dependency(specifier, deferred);
+  }
+  function checkImports(paths, expected) {
+    const actual = [...paths].map(src => assets.get(src).role);
+    assert.deepEqual(
+      actual.sort(),
+      expected.toSorted(),
+      `${path} expected imports [${expected}], found [${actual}]`,
+    );
+  }
+  checkImports(dependencies, imports);
+  checkImports(deferred, lazy);
   for (const script of $('script:not([src])').toArray()) {
     assert.equal($(script).attr('type'), 'application/ld+json', `${path} contains an unexpected script`);
     assert.doesNotThrow(() => {
@@ -108,7 +127,7 @@ function checkScripts($, path, { action, controls, dialog = false, dialogModules
       }
     }
   }
-  return openers[0];
+  return [...used];
 }
 
 function checkLinks($, page, root, files) {
@@ -175,29 +194,23 @@ function checkSitemap(root, mode, indexable) {
 }
 
 for (const product of [...products, ...examples]) {
-  const { name, root, source, form, collector, receiver, attribution, dialogs = [] } = product;
-  const consent = Boolean(collector || attribution);
+  const { name, root, source, form, collector, receiver, attribution, dialogs = [], consent = [] } = product;
   const { isIndexable } = await import(`../${source}/site/indexing.ts`);
   for (const mode of modes) {
     test(`${name} ${mode} documents, local links and discovery agree`, () => {
       const build = `${root}/${mode}`;
       const files = new Set(globSync('**/*', { cwd: build }));
       const scripts = globSync('**/*.{js,mjs,cjs}', { cwd: build });
-      const assets = new Map(scripts.map(path => [path, read(build, path)]));
-      const dialogModules = checkDialogAssets(build, files, dialogs, assets);
-      if (!consent)
-        assert.equal(
-          scripts.length,
-          Number(Boolean(form)) + dialogModules.size,
-          `${build} unexpected executable assets`,
-        );
-      const code = [...assets.values()].join('\n');
-      assert.equal(code.includes('sessionStorage'), consent, build);
+      const assets = new Map(scripts.map(path => [`/${path}`, inspectModule(read(build, path))]));
+      const code = scripts.map(path => read(build, path)).join('\n');
+      assert.equal(code.includes('sessionStorage'), consent.length > 0, build);
       assert.equal(code.includes('utm_campaign'), Boolean(attribution), build);
       assert.equal(code.includes('Idempotency-Key'), Boolean(receiver && mode === 'production'), build);
       assert.equal(code.includes('/api/event'), Boolean(collector), build);
       if (!collector) assert.doesNotMatch(code, /plausible|consultancy\.example|Lead Accepted|CTA Click/i);
-      if (form) assert.ok(files.has(`${form.path.slice(1)}index.html`), build);
+      for (const route of [...formPaths(product), ...dialogs, ...consent]) {
+        assert.ok(files.has(`${route.slice(1)}index.html`), `${build} missing declared route ${route}`);
+      }
       for (const file of globSync('**/*.{html,js,css}', { cwd: build })) {
         const content = read(build, file);
         assert.doesNotMatch(
@@ -209,27 +222,20 @@ for (const product of [...products, ...examples]) {
       }
       assert.ok(files.has('index.html') && files.has('404.html'), `${build} needs a root and error page`);
       const indexable = [];
-      const usedDialogModules = new Set();
+      const used = new Set();
       for (const path of files) {
         if (!path.endsWith('.html')) continue;
         const page = new URL(`/${path}`.replace(/\/index\.html$/, '/'), origin);
         const $ = load(read(build, path));
         checkDocument($, path);
-        const action =
-          form && (form.path === page.pathname || (product.scripts && page.pathname === '/de/anfrage/'))
-            ? form[mode]
-            : undefined;
-        const controls = consent && path !== '404.html';
-        const dialog = dialogs.includes(page.pathname);
-        assert.equal($('#consent').length, Number(controls), path);
-        const opener = checkScripts($, path, { action, controls, dialog, dialogModules });
-        if (opener) usedDialogModules.add(opener);
+        const expected = expectations(product, mode, page.pathname);
+        for (const src of checkScripts($, path, expected, assets)) used.add(src);
         checkLinks($, page, build, files);
         const include = mode === 'production' && path !== '404.html' && isIndexable(page.pathname);
         checkDiscovery($, page, include);
         if (include) indexable.push(page.href);
       }
-      assert.deepEqual(usedDialogModules, dialogModules, `${build} unused dialog assets`);
+      assert.deepEqual(used, new Set(assets.keys()), `${build} unused executable assets`);
       checkSitemap(build, mode, indexable);
     });
   }
@@ -281,27 +287,46 @@ test('plain pages allow JSON-LD and reject client code', () => {
 });
 
 test('only declared dialog routes may load the dialog module', () => {
-  const files = new Set(['visit/index.html', 'index.html']);
-  const assets = new Map([['_astro/note.js', 'panel.showModal()']]);
-  const routes = ['/visit/'];
-  const dialogModules = checkDialogAssets('preview', files, routes, assets);
-  assert.throws(() => checkDialogAssets('preview', files, [], assets), /preview dialog assets/);
-  assert.throws(
-    () => checkDialogAssets('preview', files, ['/old/'], assets),
-    /preview missing dialog route \/old\//,
-  );
+  const assets = new Map([
+    ['/_astro/note.js', inspectModule('panel.showModal()')],
+    ['/_astro/other.js', inspectModule('console.log(1)')],
+  ]);
+  const site = { dialogs: ['/visit/'] };
   const panel = '<dialog></dialog>';
   const script = '<script type="module" src="/_astro/note.js"></script>';
-  const visit = html => checkScripts(load(html), '/visit/', { dialog: true, dialogModules });
-  assert.equal(visit(panel + script), '/_astro/note.js');
-  assert.throws(() => visit(panel), /visit\/ unexpected script count/);
+  const visit = html => checkScripts(load(html), '/visit/', expectations(site, 'preview', '/visit/'), assets);
+  assert.deepEqual(visit(panel + script), ['/_astro/note.js']);
+  assert.throws(() => visit(panel), /visit\/ expected modules/);
   assert.throws(() => visit(script), /visit\/ unexpected dialog markup/);
   assert.throws(
     () => visit(panel + script.replace('note.js', 'other.js')),
-    /visit\/ unexpected dialog module/,
+    /visit\/ expected modules.*unknown/,
   );
-  assert.throws(() => checkScripts(load(script), '/', { dialogModules }), /\/ unexpected script count/);
+  assert.throws(
+    () => checkScripts(load(script), '/', expectations(site, 'preview', '/'), assets),
+    /\/ expected modules/,
+  );
   assert.throws(() => visit(`${panel}${script}<a onclick="open()">Note</a>`), /inline handler/);
+});
+
+test('native POST needs no module, and a different module cannot stand in for the enhancement', () => {
+  const path = '/request/';
+  const form = { ...contact, path, enhanced: false };
+  const html = `<form action="${form.preview}" method="post"></form>`;
+  const page = expectations({ form }, 'preview', path);
+  assert.deepEqual(checkScripts(load(html), path, page), []);
+  const enhanced = expectations({ form: { ...form, enhanced: true } }, 'preview', path);
+  assert.throws(() => checkScripts(load(html), path, enhanced), /request\/ expected modules \[form\]/);
+  const other = '<script src="/_astro/note.js" type="module"></script>';
+  const assets = new Map([['/_astro/note.js', inspectModule('panel.showModal()')]]);
+  assert.throws(
+    () => checkScripts(load(html + other), path, enhanced, assets),
+    /expected modules \[form\], found \[dialog\]/,
+  );
+  assert.throws(
+    () => checkScripts(load(html + other), path, page, assets),
+    /expected modules \[\], found \[dialog\]/,
+  );
 });
 
 test('site and fixture receivers use distinct loopback ports in both profiles', () => {
