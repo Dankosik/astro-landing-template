@@ -51,7 +51,7 @@ export function enhanceForm(
   const send = async () => {
     const action = form.action;
     const values = Object.fromEntries(fields.map(({ name, input }) => [name, input.value]));
-    return submit(action, { ...extraFields?.(action), ...values }, AbortSignal.timeout(10_000));
+    return submit(action, values, AbortSignal.timeout(10_000), extraFields?.(action));
   };
 
   const showRejection = (result: Extract<Outcome, { status: 'rejected' }>) => {

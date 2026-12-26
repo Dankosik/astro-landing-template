@@ -26,7 +26,6 @@ export function validate(data) {
   if (!message.trim() || message.length > 2000) fields.push('message');
   if (fields.length) return { fields };
 
-  // Construct in fixed order so transport ordering and presentation language do not change identity.
   const payload = { email, message };
   for (const [name, values] of Object.entries(campaign)) {
     if (!data.has(name)) continue;
@@ -35,6 +34,10 @@ export function validate(data) {
     payload[name] = value;
   }
   return { payload };
+}
+
+export function sameEnquiry(saved, incoming) {
+  return saved.email === incoming.email && saved.message === incoming.message;
 }
 
 const copy = {
