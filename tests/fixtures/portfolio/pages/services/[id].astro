@@ -1,0 +1,44 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Gallery from '../../site/Gallery.astro';
+import Layout from '../../site/Layout.astro';
+import { portfolio } from '../../site/portfolio';
+
+export async function getStaticPaths() {
+  const { services, projects } = await portfolio();
+  return services.map((service) => ({
+    params: { id: service.id },
+    props: {
+      service,
+      work: projects
+        .filter((item) => item.services.some(({ id }) => id === service.id))
+        .map(({ project }) => project),
+    },
+  }));
+}
+
+const { service, work } = Astro.props;
+const { title, description, cover, alt } = service.data;
+const { Content } = await render(service);
+---
+
+<Layout {title} {description}>
+  <h1>{title}</h1>
+  <div class="grid items-center gap-6 md:grid-cols-2">
+    <Image src={cover} alt={alt} class="w-full" />
+    <div class="prose">
+      <Content />
+    </div>
+  </div>
+  <section id="projects">
+    <h2>Projects</h2>
+    {work.length ? (
+      <Gallery entries={work} />
+    ) : (
+      <p>
+        No projects to show yet. <a href="/#projects">Browse other work</a>.
+      </p>
+    )}
+  </section>
+</Layout>

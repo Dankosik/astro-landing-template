@@ -1,0 +1,48 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Layout from '../../site/Layout.astro';
+import { portfolio } from '../../site/portfolio';
+
+export async function getStaticPaths() {
+  const { projects } = await portfolio();
+  return projects.map((props) => ({ params: { id: props.project.id }, props }));
+}
+
+const { project, specialists, services } = Astro.props;
+const { title, description, cover, alt } = project.data;
+const { Content } = await render(project);
+---
+
+<Layout {title} {description}>
+  <h1>{title}</h1>
+  <div class="grid gap-8 md:grid-cols-[1fr_2fr]">
+    <div>
+      <p class="mb-8 text-xl">{description}</p>
+      <section id="services">
+        <h2>Services</h2>
+        <ul>
+          {services.map(({ id, data }) => (
+            <li>
+              <a href={`/services/${id}/`}>{data.title}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section id="specialists">
+        <h2>Studio team</h2>
+        <ul>
+          {specialists.map(({ data }) => (
+            <li class="mb-3">
+              <strong>{data.name}</strong> <span class="block">{data.role}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+    <div class="prose">
+      <Image src={cover} alt={alt} class="w-full" />
+      <Content />
+    </div>
+  </div>
+</Layout>

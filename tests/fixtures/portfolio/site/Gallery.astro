@@ -1,0 +1,22 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  entries: CollectionEntry<'projects' | 'services'>[];
+}
+
+const { entries } = Astro.props;
+---
+
+<ul class="gallery">
+  {entries.map(({ id, collection, data }) => (
+    <li>
+      <a class="block" href={`/${collection}/${id}/`}>
+        <Image src={data.cover} alt="" class="mb-3 w-full" />
+        {data.title}
+      </a>
+      <p class="mt-2">{data.description}</p>
+    </li>
+  ))}
+</ul>

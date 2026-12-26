@@ -1,0 +1,36 @@
+---
+import Document from '../platform/assembly/Document.astro';
+import { isIndexable } from './indexing';
+import './theme.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<Document
+  language="en-GB"
+  title={`${title} · Offset Studio`}
+  description={description}
+  indexable={isIndexable(Astro.url.pathname)}
+  skipLabel="Skip to work"
+>
+  <link slot="head" rel="icon" href="/overprint.svg" type="image/svg+xml" />
+  <header slot="header" class="flex flex-wrap items-center justify-between gap-4 border-b-2 py-5">
+    <a class="flex items-center gap-2 text-xl font-bold no-underline" href="/">
+      <img src="/overprint.svg" width="36" height="36" alt="" />
+      Offset Studio
+    </a>
+    <nav class="flex flex-wrap gap-x-6" aria-label="Studio">
+      <a href="/#projects">Projects</a>
+      <a href="/#services">Services</a>
+    </nav>
+  </header>
+  <slot />
+  <footer slot="footer" class="mt-16 border-t py-6">
+    <a href="/#services">Explore all services</a>
+  </footer>
+</Document>
