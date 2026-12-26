@@ -25,6 +25,40 @@ These are local Chromium observations on fresh connections. A [reused connection
 
 The same suite submits from preview and checks that the protected receiver sees zero POSTs. It deliberately changes the preview action, serves production on an alternate hostname and omits the production host. Each case must produce a browser policy violation and zero deliveries. Other cases cover native constraints, rapid submissions, a stalled response body, a missing CORS header after acceptance, offline use, malformed JSON, redirects, refusal due to rate limiting, a server error and loss before acceptance.
 
+### Test the product form
+
+After [adding the site form](building-a-landing.md#add-one-managed-form), keep the product journey in `tests/product.spec.ts`. The `contact` profile reserves ports 4412 and 4413 for the site's preview and production stand-in. Keep tests using those ports sequential within the file. The [fixture suite](../tests/forms.spec.ts) can run alongside it.
+
+Use the site's [server](../tests/servers.ts) for each profile. The [receiver](../tests/receiver.mjs) needs the page's actual origin for CORS. Start it before navigation and close it even if an assertion fails. This example assumes the quote page's fields and confirmation text. Adapt the selectors and expected outcome to the product. If the fields change, adapt the receiver's expected body for the site while preserving the fixture's validation.
+
+```ts
+import { expect, test } from '@playwright/test';
+import { startReceiver } from './receiver.mjs';
+import { servers } from './servers';
+
+for (const { name, mode, origin, form } of servers) {
+  if (name !== 'site') continue;
+  if (!form) throw new Error('Declare the site form in tests/products.mjs');
+  test(`${mode} accepts one enquiry`, async ({ page }) => {
+    const action = mode === 'preview' ? form.preview : form.production;
+    const receiver = await startReceiver({ origin, port: Number(new URL(action).port) });
+    try {
+      await page.goto(origin + form.path);
+      await page.locator('#email').fill('reader@example.invalid');
+      await page.locator('#message').fill('Synthetic enquiry');
+      await page.getByRole('button', { name: 'Send request' }).press('Enter');
+      await expect(page.getByRole('status')).toContainText('accepted your request');
+      expect(receiver.observed).toBe(1);
+      expect(receiver.accepted).toBe(1);
+    } finally {
+      await receiver.close();
+    }
+  });
+}
+```
+
+Also exercise native navigation with scripts disabled or blocked, correction after rejection and recovery after an uncertain reply. Stop manual receivers before running `pnpm check`, then run `pnpm test:browser tests/forms.spec.ts tests/product.spec.ts --workers=2`.
+
 ## Cold-load comparison
 
 After building the fixtures, repeat the [measurements](../tests/performance.spec.ts) with one worker.

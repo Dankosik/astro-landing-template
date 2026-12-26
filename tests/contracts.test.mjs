@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { load } from 'cheerio';
 import { productionOrigin } from '../src/platform/seo/origin.ts';
-import { contact, products } from './products.mjs';
+import { contact, fixtureForm, products } from './products.mjs';
 
 const origin = 'https://landing.example';
 const read = (root, path) => readFileSync(`${root}/${path}`, 'utf8');
@@ -194,8 +194,23 @@ test('plain pages allow JSON-LD and reject client code', () => {
   }
 });
 
+test('site and fixture receivers use distinct loopback ports in both profiles', () => {
+  const site = products.find(product => product.name === 'site');
+  const fixture = products.find(product => product.name === 'forms');
+  const ports = new Set();
+  // Exercise the documented opt-in even when the current site has no form.
+  for (const form of [site.form ?? contact, fixture.form]) {
+    for (const action of [form.preview, form.production]) {
+      const { hostname, port } = new URL(action);
+      assert.equal(hostname, '127.0.0.1', action);
+      assert.ok(port && !ports.has(port), `Expected a dedicated receiver port for ${action}`);
+      ports.add(port);
+    }
+  }
+});
+
 test('a preview with a protected action fails the build contract before submission', () => {
-  const page = load(`<form action="${contact.production}" method="post"></form>
+  const page = load(`<form action="${fixtureForm.production}" method="post"></form>
     <script type="module" src="/_astro/form.js"></script>`);
-  assert.throws(() => checkScripts(page, contact.path, contact.preview), /wrong recipient/);
+  assert.throws(() => checkScripts(page, fixtureForm.path, fixtureForm.preview), /wrong recipient/);
 });
