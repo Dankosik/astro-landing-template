@@ -36,11 +36,11 @@ Run `pnpm check:source` for a read-only pass. Biome checks JavaScript, TypeScrip
 
 Biome also checks import cycles, Astro directives, accessible controls, event handling and Playwright usage. Review the selected experimental rules in [biome.json](../../biome.json) when upgrading. Two local exceptions document escaped JSON-LD and the fixed observation window in the performance test.
 
-[Oxlint](../../.oxlintrc.json) checks promise handling in TypeScript and the Node receiver. Handle rejections in event listeners and HTTP callbacks. Keep external data as `unknown` until it has been checked. The stricter checks for unsafe uses of `any` run on the site, configs and test helpers at the root, and on each replacement's `src/site` after assembly, where its platform imports resolve.
+[Oxlint](../../.oxlintrc.json) checks promise handling in TypeScript and the Node receiver. Handle rejections in event listeners and HTTP callbacks. Keep external data as `unknown` until it has been checked. The stricter checks for unsafe uses of `any` run on the site, configs and test helpers at the root. Each replacement gets the same checks on `src/site` and its optional `src/content.config.ts` after assembly, when its platform imports and generated collection types resolve.
 
 For a focused review of complex functions run `pnpm exec biome lint --only=noExcessiveCognitiveComplexity src receiver tests`. Use the findings to review control flow and preserve the behavior covered by tests. This advisory check is outside CI.
 
-Knip follows package commands, Astro routes and configuration, Playwright and Node tests. Fixture pages are additional entry points. Their relative `../platform/*` imports map to the shared source because the fixture build copies the platform beside each product. Caddy is an external binary pinned in `.tool-versions`, so Knip skips that binary when checking package declarations.
+Knip follows package commands, Astro routes and configuration, Playwright and Node tests. Fixture pages and collection configs are additional entry points. Their relative `../platform/*` imports map to the shared source because the fixture build copies the platform beside each product. Caddy is an external binary pinned in `.tool-versions`, so Knip skips that binary when checking package declarations.
 
 Remove unused sample modules and dependencies. A package used solely by a retained fixture can move to `devDependencies`. Files in `public/` ship even without imports. Inspect the built files and keep the replacement site's asset checks independent of Knip.
 
