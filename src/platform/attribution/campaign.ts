@@ -17,9 +17,9 @@ export function campaignFields(search: string, policy: Policy): Fields | undefin
   const query = new URLSearchParams(search);
   const result: Fields = {};
   for (const [key, values] of Object.entries(policy)) {
-    const matches = query.getAll(key);
-    if (matches.length !== 1 || !values.includes(matches[0])) return;
-    result[key] = matches[0];
+    const [value, duplicate] = query.getAll(key);
+    if (value === undefined || duplicate !== undefined || !values.includes(value)) return;
+    result[key] = value;
   }
   return result;
 }
@@ -57,7 +57,7 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
         remaining > 0 &&
         remaining <= lifetime &&
         values.length === Object.keys(fields).length &&
-        values.every(([key, value]) => Object.hasOwn(fields, key) && fields[key].includes(value))
+        values.every(([key, value]) => Object.hasOwn(fields, key) && fields[key]?.includes(value))
       ) {
         window.clearTimeout(timer);
         timer = window.setTimeout(clear, remaining);
@@ -65,6 +65,7 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
       }
     }
     clear();
+    return undefined;
   }
 
   window.addEventListener('pagehide', () => {

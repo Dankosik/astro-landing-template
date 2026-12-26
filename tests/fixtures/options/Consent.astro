@@ -74,21 +74,23 @@ const copy = {
   import { observeConsent, startConsent } from '../platform/consent/decisions';
 
   const controls = document.querySelector<HTMLFieldSetElement>('#consent');
-  if (controls) {
-    const analytics = controls.querySelector<HTMLInputElement>('#analytics')!;
-    const marketing = controls.querySelector<HTMLInputElement>('#marketing')!;
-    const status = controls.querySelector<HTMLElement>('[aria-live]')!;
+  const analytics = controls?.querySelector<HTMLInputElement>('#analytics');
+  const marketing = controls?.querySelector<HTMLInputElement>('#marketing');
+  const status = controls?.querySelector<HTMLElement>('[aria-live]');
+  if (controls && analytics && marketing && status) {
     observeConsent((choice) => {
       analytics.checked = choice.analytics;
       marketing.checked = choice.marketing;
     });
     const choose = startConsent();
-    function save(a: boolean, m: boolean) {
-      status.textContent = choose({ analytics: a, marketing: m }) ? '' : status.dataset.unavailable!;
-    }
+    const save = (a: boolean, m: boolean) => {
+      status.textContent = choose({ analytics: a, marketing: m })
+        ? ''
+        : status.getAttribute('data-unavailable');
+    };
     controls.addEventListener('change', () => save(analytics.checked, marketing.checked));
-    controls.querySelector('#accept-all')!.addEventListener('click', () => save(true, true));
-    controls.querySelector('#refuse-all')!.addEventListener('click', () => save(false, false));
+    controls.querySelector('#accept-all')?.addEventListener('click', () => save(true, true));
+    controls.querySelector('#refuse-all')?.addEventListener('click', () => save(false, false));
     controls.hidden = false;
   }
 </script>
