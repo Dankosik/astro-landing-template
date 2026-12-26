@@ -1,0 +1,60 @@
+---
+import { Image } from 'astro:assets';
+import Document from '../platform/assembly/Document.astro';
+import { isIndexable } from '../site/indexing';
+import earthrise from '../site/earthrise.jpg';
+import '../site/theme.css';
+
+const title = 'Earthrise · Orbit Archive';
+const description = 'Study the lunar horizon in Bill Anders’ photograph from Apollo 8.';
+const example = '</script><script>window.injected=true</script><img id="injected">';
+const photo = {
+  src: earthrise,
+  width: 768,
+  widths: [384, 576, 768, 1152, 1536],
+  sizes: 'min(90vw, 48rem)',
+};
+---
+
+<Document
+  language="en"
+  title={title}
+  description={description}
+  indexable={isIndexable(Astro.url.pathname)}
+  skipLabel="Skip to content"
+  jsonLd={{
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description: `${description} Caption markup example: ${example}`,
+  }}
+>
+  <div class="min-h-svh py-10">
+    <h1>Earthrise</h1>
+    <p>Look past Earth to the shadows along the lunar horizon.</p>
+    <a href="#detail">Study the craters</a>
+    <figure>
+      <Image {...photo} height={768} priority alt="Blue and white Earth rising above the grey Moon" />
+      <figcaption>NASA / Bill Anders · Apollo 8 · 24 December 1968</figcaption>
+    </figure>
+  </div>
+  <h2 id="detail">The lunar horizon</h2>
+  <p>Start at the lower right. Follow the shadow along the rim to trace the shape of the crater.</p>
+  <Image
+    {...photo}
+    height={192}
+    fit="cover"
+    position="bottom"
+    loading="lazy"
+    alt="A strip of the lunar surface with shadows inside the craters"
+  />
+  <details class="mt-8">
+    <summary>How does the archive display captions?</summary>
+    <p>
+      Captions are plain text. Even markup like <code>{example}</code> appears as written.
+    </p>
+  </details>
+  <a class="mt-8 inline-block" href="/credits.txt">
+    Photo and type credits
+  </a>
+</Document>
