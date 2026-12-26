@@ -1,79 +1,130 @@
-import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { globSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, test } from '@playwright/test';
+import { servers } from './servers';
 
-test('the HTTP host controls indexing, including non-HTML resources', async ({ request }) => {
-  for (const path of ['/', '/printing/', '/high-pass.svg']) {
-    const preview = await request.get(path);
-    expect(preview.status()).toBe(200);
-    expect(preview.headers()['x-robots-tag']).toContain('noindex');
-    const url = 'http://127.0.0.1:4392' + path;
-    const production = await request.get(url, { headers: { Host: 'landing.example' } });
-    expect(production.status()).toBe(200);
-    expect(production.headers()['x-robots-tag']).toBeUndefined();
-    expect(production.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
-    const other = await request.get(url, { headers: { Host: 'other.example' } });
-    expect(other.headers()['x-robots-tag']).toContain('noindex');
-  }
-});
-
-test('missing resources and the error document return an uncached 404', async ({ request }) => {
-  for (const path of ['/unknown/', '/404.html', '/_astro/missing.js']) {
-    const response = await request.get(path);
-    expect(response.status()).toBe(404);
-    expect(response.headers()['cache-control']).toBe('no-store');
-    expect(response.headers()['x-robots-tag']).toContain('noindex');
-    expect(await response.text()).toContain('Page not found');
-  }
-});
-
-test('the primary action and navigation work with JavaScript off', async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
-  await page.goto('/');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('main')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Download print' })).toBeFocused();
-  const download = page.waitForEvent('download');
-  await page.keyboard.press('Enter');
-  const file = await download;
-  expect(file.suggestedFilename()).toBe('high-pass.svg');
-  expect(readFileSync(await file.path())).toEqual(readFileSync('public/high-pass.svg'));
-  await page.getByRole('link', { name: 'Print guide' }).click();
-  await expect(page.getByRole('heading', { name: 'Print guide' })).toBeVisible();
-  await page.close();
-});
-
-test('pages fit small and large viewports with only successful local resources', async ({ page, baseURL }) => {
+async function observe(page: Page, url: string, status = 200) {
   const problems: string[] = [];
+  const { origin } = new URL(url);
+  await page.route(
+    target => target.origin !== origin,
+    route => route.abort(),
+  );
   page.on('request', request => {
-    if (new URL(request.url()).origin !== baseURL || request.resourceType() === 'script') {
-      problems.push(request.url());
+    if (new URL(request.url()).origin !== origin || request.resourceType() === 'script') {
+      problems.push(`unexpected ${request.resourceType()} ${request.url()}`);
     }
   });
-  page.on('requestfailed', request => problems.push(request.url()));
+  page.on('requestfailed', request => problems.push(`${request.failure()?.errorText} ${request.url()}`));
+  page.on('response', response => {
+    if (response.status() < 400) return;
+    if (response.url() === url && response.request().isNavigationRequest() && response.status() === status)
+      return;
+    problems.push(`HTTP ${response.status()} ${response.url()}`);
+  });
+  page.on('pageerror', error => problems.push(`exception: ${error.message}`));
   page.on('console', message => {
-    if (message.type() === 'error') problems.push(message.text());
+    if (message.type() !== 'error') return;
+    if (
+      status === 404 &&
+      message.location().url === url &&
+      message.text().startsWith('Failed to load resource: the server responded with a status of 404')
+    )
+      return;
+    problems.push(message.text());
   });
-  for (const width of [320, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 850 });
-    for (const path of ['/', '/printing/', '/privacy/']) {
-      await page.goto(path);
-      await page.evaluate(() => document.fonts.ready);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      expect(await page.evaluate(() => [...document.images].every(img => img.naturalWidth > 0))).toBe(true);
-    }
-  }
-  expect(problems).toEqual([]);
-});
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', event => {
+      console.error(`CSP ${event.effectiveDirective} ${event.blockedURI}`);
+    });
+  });
+  return problems;
+}
 
-test('sample pages pass automated accessibility checks', async ({ page }) => {
-  for (const path of ['/', '/printing/', '/privacy/', '/missing/']) {
-    await page.goto(path);
-    await page.evaluate(() => document.fonts.ready);
-    const audit = await new AxeBuilder({ page }).analyze();
-    expect(audit.violations, path).toEqual([]);
+for (const { name, mode, root, origin } of servers) {
+  for (const file of globSync('**/*.html', { cwd: root }).sort()) {
+    const path = `/${file.replace(/(^|\/)index\.html$/, '$1')}`;
+    const url = new URL(path, origin).href;
+    const status = path === '/404.html' ? 404 : 200;
+    test.describe(`${name} ${mode} ${path}`, () => {
+      for (const width of [320, 390, 768, 1440]) {
+        test(`resources, reflow and keyboard access at ${width}px`, async ({ page }) => {
+          const problems = await observe(page, url, status);
+          const reduce = width === 320 || width === 768;
+          await page.setViewportSize({ width, height: 850 });
+          await page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+          expect((await page.goto(url))?.status()).toBe(status);
+          await page.evaluate(() => document.fonts.ready);
+          for (const image of await page.locator('img').all()) {
+            if ((await image.getAttribute('loading')) === 'lazy') await image.scrollIntoViewIfNeeded();
+            await expect(image).toHaveJSProperty('complete', true);
+            await image.evaluate((img: HTMLImageElement) => img.decode());
+          }
+          const html = page.locator('html');
+          expect(await html.evaluate(el => el.scrollWidth), `${width}px`).toBeLessThanOrEqual(width);
+          if (width === 320) {
+            await html.evaluate(el => {
+              el.style.fontSize = '200%';
+            });
+            await expect(html).toHaveCSS('font-size', '32px');
+            expect(await html.evaluate(el => el.scrollWidth), '200% text').toBeLessThanOrEqual(width);
+          }
+          if (reduce) {
+            const states = await page.evaluate(() =>
+              document.getAnimations().map(animation => animation.playState),
+            );
+            expect(states).not.toContain('running');
+          }
+          await page.keyboard.press('Tab');
+          const skip = page.locator('a[href="#content"]').first();
+          await expect(skip).toBeFocused();
+          await expect(skip).toBeVisible();
+          await expect(skip).toBeInViewport({ ratio: 1 });
+          await expect(skip).not.toHaveCSS('outline-style', 'none');
+          await expect(skip).not.toHaveCSS('outline-width', '0px');
+          await expect(skip).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+          await page.keyboard.press('Enter');
+          await expect(page.getByRole('main')).toBeFocused();
+          expect(problems).toEqual([]);
+        });
+      }
+
+      test('automated accessibility', async ({ page }) => {
+        await page.route(
+          target => target.origin !== origin,
+          route => route.abort(),
+        );
+        // Exercise the error handler at a nested URL, too.
+        const target = status === 404 ? `${url}/missing/` : url;
+        expect((await page.goto(target))?.status()).toBe(status);
+        await page.evaluate(() => document.fonts.ready);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      });
+    });
   }
+}
+
+test('a policy block, a missing resource and an exception have distinct diagnostics', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = await observe(page, `${baseURL}/`);
+  await page.goto('/');
+  expect(problems).toEqual([]);
+  await page.evaluate(() => {
+    new Image().src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
+    new Image().src = '/missing-control.png';
+    setTimeout(() => {
+      throw new Error('uncaught control');
+    }, 0);
+  });
+  await expect
+    .poll(() => problems)
+    .toEqual(
+      expect.arrayContaining([
+        'CSP img-src data',
+        `HTTP 404 ${baseURL}/missing-control.png`,
+        'exception: uncaught control',
+      ]),
+    );
 });

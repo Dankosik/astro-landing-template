@@ -1,16 +1,17 @@
 import { defineConfig } from '@playwright/test';
+import { servers } from './tests/servers';
 
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  use: { baseURL: 'http://127.0.0.1:4391' },
-  webServer: ['preview', 'production'].map((mode, index) => ({
+  use: { baseURL: servers[0].origin, browserName: 'chromium' },
+  webServer: servers.map(({ mode, root, port, origin }) => ({
     command: 'caddy run --config deploy/Caddyfile',
-    url: `http://127.0.0.1:${4391 + index}/`,
+    url: `${origin}/`,
     env: {
       BIND: '127.0.0.1',
-      PORT: String(4391 + index),
-      SITE_ROOT: `.checks/${mode}`,
+      PORT: String(port),
+      SITE_ROOT: root,
       PRODUCTION_HOST: mode === 'production' ? 'landing.example' : '',
     },
   })),
