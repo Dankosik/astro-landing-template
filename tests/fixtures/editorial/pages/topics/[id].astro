@@ -1,0 +1,23 @@
+---
+import type { InferGetStaticPropsType } from 'astro';
+import Articles from '../../site/Articles.astro';
+import { journal } from '../../site/journal';
+import Layout from '../../site/Layout.astro';
+
+export async function getStaticPaths() {
+  const { topics, articles } = await journal();
+  return topics.map(({ id, data }) => ({
+    params: { id },
+    props: { data, articles: articles.filter((article) => article.topics.some((topic) => topic.id === id)) },
+  }));
+}
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { data, articles } = Astro.props;
+---
+
+<Layout title={data.name} description={data.description}>
+  <p class="label mb-4">Topic</p>
+  <h1>{data.name}</h1>
+  <p class="mb-10 mt-4">{data.description}</p>
+  <Articles articles={articles} />
+</Layout>

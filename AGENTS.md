@@ -6,6 +6,7 @@ This is a source-owned foundation for fast marketing sites. A product team shoul
 
 * **Building a site?** Start with [the visitor's decision](docs/building-a-landing.md#1-understand-the-visitor). Keep the product's brief authoritative and [replace the sample completely](docs/building-a-landing.md#2-replace-the-example).
 * **Adding a page?** [Compose the page](docs/building-a-landing.md#3-compose-the-page), set [indexing and sharing metadata](docs/sharing.md) and [test navigation to it](tests/product.spec.ts).
+* **Writing content?** [Choose a standalone Markdown page, a journal or a portfolio](docs/content/authoring.md). Check [publication and withdrawal](docs/content/publishing.md) before adding drafts or scheduled material.
 * **Adding a commercial action?** [Choose a static link, download or receiver](docs/commercial-interactions.md#choose-the-smallest-useful-contract). Follow the [booking or enquiry example](docs/building-a-landing.md#an-introductory-call-or-an-enquiry) for repeated links, managed forms and missing destinations.
 * **Choosing media?** See [photos and local type](docs/media.md).
 * **Verifying the result?** [Run the local checks](docs/replacing.md#verify-the-copy), [check each repeated link](docs/replacing.md#check-each-place-a-visitor-can-act) and [review the visitor journey](docs/browser.md#review-the-visitor-journey).

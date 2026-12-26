@@ -2,11 +2,13 @@
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
     "tests/fixtures/*/pages/**/*.{astro,js,ts}",
+    "tests/fixtures/*/content.config.ts",
     "tests/fixtures/{options,integrated}/*.astro",
     "receiver/server.mjs",
     "receiver/operator.mjs"
   ],
   "paths": {
+    "./platform/*": ["./src/platform/*"],
     "../platform/*": ["./src/platform/*"]
   },
   "ignoreBinaries": ["caddy"]
