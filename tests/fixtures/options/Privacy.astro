@@ -1,0 +1,14 @@
+---
+import Consent from './Consent.astro';
+
+interface Props {
+  locale: 'en' | 'de';
+}
+---
+
+<footer>
+  <Consent locale={Astro.props.locale} />
+</footer>
+<script>
+  import './permissions';
+</script>

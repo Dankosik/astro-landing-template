@@ -42,7 +42,7 @@ for (const [mode, destination, accepted] of [
     assert.ok(response.redirected);
     assert.equal(new URL(response.url).pathname, destination);
     assert.match(await response.text(), accepted ? /Submission accepted/ : /Go back/);
-    assert.deepEqual(receiver.requests, [{ origin, enhanced: false, body }]);
+    assert.deepEqual(receiver.requests, [{ origin, referer: undefined, enhanced: false, body }]);
     assert.equal(receiver.accepted, accepted);
   });
 }

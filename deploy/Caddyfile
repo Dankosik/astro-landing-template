@@ -8,7 +8,7 @@
 	header {
 		Content-Security-Policy "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		Referrer-Policy {$REFERRER_POLICY:strict-origin-when-cross-origin}
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
 }
@@ -21,16 +21,50 @@
 
 	# Only the configured document may submit. A missing public host closes production.
 	@liveForm {
-		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html
+		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html {$EXTRA_FORM_PATHS:}
 		expression `"{$FORM_ACTION:}" != "" && "{$PRODUCTION_HOST:}" != "" && {host} == "{$PRODUCTION_HOST:}"`
 	}
 	@previewForm {
-		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html
+		path {$FORM_PATH:/contact/} {$FORM_PATH:/contact/}index.html {$EXTRA_FORM_PATHS:}
 		expression `"{$PREVIEW_FORM_ACTION:}" != "" && "{$PRODUCTION_HOST:}" == "" && "{$FORM_ACTION:}" == ""`
 	}
+	@scriptPage {
+		path {$SCRIPT_PATHS:/}
+		expression `"{$SCRIPT_PATHS:}" != ""`
+	}
+	@measuredPage {
+		path {$SCRIPT_PATHS:/}
+		expression `"{$SCRIPT_PATHS:}" != "" && "{$EVENT_ACTION:}" != "" && "{$PRODUCTION_HOST:}" != "" && {host} == "{$PRODUCTION_HOST:}"`
+	}
+	@enquiries {
+		method POST
+		path /enquiries
+		header Sec-Fetch-Site same-origin
+		expression `"{$RECEIVER_UPSTREAM:}" != "" && "{$PRODUCTION_HOST:}" != "" && {host} == "{$PRODUCTION_HOST:}" && "{$FORM_ACTION:}" != ""`
+	}
+	@events {
+		method POST
+		path /api/event
+		header Sec-Fetch-Site same-origin
+		expression `"{$EVENT_UPSTREAM:}" != "" && "{$PRODUCTION_HOST:}" != "" && {host} == "{$PRODUCTION_HOST:}" && "{$EVENT_ACTION:}" != ""`
+	}
 	route {
-		header @liveForm Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action {$FORM_ACTION:}; connect-src {$FORM_ACTION:}"
+		header @scriptPage Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+		header @measuredPage Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; connect-src {$EVENT_ACTION:}"
+		header @liveForm Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action {$FORM_ACTION:}; connect-src {$FORM_ACTION:} {$EVENT_ACTION:}"
 		header @previewForm Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action {$PREVIEW_FORM_ACTION:}; connect-src {$PREVIEW_FORM_ACTION:}"
+		reverse_proxy @enquiries {$RECEIVER_UPSTREAM:127.0.0.1:1} {
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Referer
+		}
+		reverse_proxy @events {$EVENT_UPSTREAM:127.0.0.1:1} {
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Referer
+			header_up -Origin
+			header_down -Set-Cookie
+		}
 	}
 
 	@preview expression `"{$PRODUCTION_HOST:}" == "" || {host} != "{$PRODUCTION_HOST:}"`

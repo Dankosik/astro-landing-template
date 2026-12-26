@@ -42,11 +42,12 @@ const refusal = {
 };
 
 // Each test owns a separate loopback server and supplies only synthetic data.
-export async function startReceiver({ origin, port = 0 }: { origin: string; port?: number }) {
-  const pending = Promise.withResolvers<void>();
-  const receiver: Receiver = {
+export async function startReceiver({ origin, port = 0, allowCampaign = false }) {
+  const pending = Promise.withResolvers();
+  const receiver = {
     mode: 'accepted',
     action: '',
+    /** @type {{ origin?: string, referer?: string, enhanced: boolean, body: string }[]} */
     requests: [],
     get observed() {
       return this.requests.length;
@@ -84,11 +85,13 @@ export async function startReceiver({ origin, port = 0 }: { origin: string; port
 
     const enhanced = req.headers.accept === 'application/json';
     const body = await text(req);
-    receiver.requests.push({ origin: req.headers.origin, enhanced, body });
+    receiver.requests.push({ origin: req.headers.origin, referer: req.headers.referer, enhanced, body });
     const fields = new URLSearchParams(body);
+    const allowed = ['email', 'message'];
+    if (allowCampaign) allowed.push('utm_source', 'utm_medium', 'utm_campaign');
     if (
       req.headers['content-type']?.split(';')[0] !== 'application/x-www-form-urlencoded' ||
-      fields.size !== 2 ||
+      [...fields.keys()].some(key => !allowed.includes(key) || fields.getAll(key).length !== 1) ||
       !fields.has('email') ||
       !fields.has('message')
     ) {
