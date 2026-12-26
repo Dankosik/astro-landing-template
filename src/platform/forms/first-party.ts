@@ -22,7 +22,9 @@ function classify(status: number, reply: unknown, sent: Record<string, string>):
     if (
       status === 422 &&
       fields.length &&
-      fields.every(field => typeof field === 'string' && Object.hasOwn(sent, field))
+      fields.every(
+        (field: unknown): field is string => typeof field === 'string' && Object.hasOwn(sent, field),
+      )
     ) {
       return { status: 'rejected', fields };
     }

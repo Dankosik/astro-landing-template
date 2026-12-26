@@ -5,5 +5,39 @@
   "html": { "experimentalFullSupportEnabled": true },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
   "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
-  "css": { "parser": { "tailwindDirectives": true } }
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredVariables": "error"
+      },
+      "style": {
+        "noInlineStyles": "error"
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+        "noSkippedTests": "error",
+        "noPlaywrightPagePause": "error",
+        "noPlaywrightNetworkidle": "error",
+        "noPlaywrightWaitForTimeout": "error"
+      },
+      "nursery": {
+        "noAstroConflictingSetDirectives": "error",
+        "noAstroSetHtmlDirective": "error",
+        "noAstroComponentDefaultExport": "error",
+        "useAstroClientOnlyDirectiveValue": "error",
+        "noTailwindConflictingClasses": "error",
+        "noInvalidFetchOptions": "error",
+        "noInvalidRemoveEventListener": "error",
+        "noLateEventControl": "error",
+        "noLateCurrentTargetAccess": "error",
+        "noNonScalableViewport": "error",
+        "useControlLabel": "error",
+        "useFormMethod": "error",
+        "noPlaywrightUnsafeReferences": "error",
+        "usePlaywrightWebFirstAssertions": "error",
+        "noMissingThrow": "error"
+      }
+    }
+  }
 }

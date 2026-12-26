@@ -20,11 +20,14 @@ export async function startCollector(port: number) {
       await closed;
     },
   };
-  const server = createServer(async (req, res) => {
+  const server = createServer((req, res) => {
     const { method, url, headers } = req;
-    collector.requests.push({ method, url, headers, body: await text(req) });
-    if (method !== 'POST' || url !== '/api/event') return res.writeHead(404).end();
-    return res.writeHead(collector.status).end();
+    text(req)
+      .then(body => {
+        collector.requests.push({ method, url, headers, body });
+        res.writeHead(method === 'POST' && url === '/api/event' ? collector.status : 404).end();
+      })
+      .catch(() => res.destroy());
   });
   server.listen(port, '127.0.0.1');
   await once(server, 'listening');

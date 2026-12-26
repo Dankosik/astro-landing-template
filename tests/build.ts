@@ -18,7 +18,13 @@ for (const product of builds) {
   const fixture = name !== 'site';
   if (fixture) {
     rmSync(root, { recursive: true, force: true });
-    for (const path of ['astro.config.ts', 'tsconfig.json', 'package.json', 'src/platform']) {
+    for (const path of [
+      'astro.config.ts',
+      'tsconfig.json',
+      '.oxlintrc.json',
+      'package.json',
+      'src/platform',
+    ]) {
       cpSync(path, `${root}/${path}`, { recursive: true });
     }
     cpSync(`${source}/pages`, `${root}/src/pages`, { recursive: true });
@@ -30,6 +36,8 @@ for (const product of builds) {
     if (example?.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
     cpSync(`${source}/public`, `${root}/public`, { recursive: true });
     execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit' });
+    // Fixture imports resolve only after the product is assembled beside its platform.
+    execFileSync('oxlint', ['--no-ignore=vcs', 'src/site'], { cwd: root, stdio: 'inherit' });
   }
 
   for (const mode of modes) {
