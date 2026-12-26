@@ -26,6 +26,11 @@ test('only an explicit production build can advertise an origin', () => {
 });
 
 function checkDocument($, path) {
+  const ids = new Set();
+  for (const { attribs } of $('[id]').toArray()) {
+    assert.ok(!ids.has(attribs.id), `${path} duplicate id="${attribs.id}"`);
+    ids.add(attribs.id);
+  }
   assert.ok($('html').attr('lang')?.trim(), `${path} needs a language`);
   assert.ok($('head title').text().trim(), `${path} needs a title`);
   assert.ok($('meta[name=description]').attr('content')?.trim(), `${path} needs a description`);
@@ -82,6 +87,7 @@ function checkLinks($, page, root, files) {
     'img, script[src], link[rel~=stylesheet], link[rel~=icon], link[rel~=preload][href], a',
   ).toArray()) {
     const href = $(element).attr(['img', 'script'].includes(element.tagName) ? 'src' : 'href');
+    if (element.tagName === 'a' && href === undefined && element.attribs.name?.trim()) continue;
     assert.ok(href?.trim(), `${page.pathname} missing URL on <${element.tagName}>`);
     const url = new URL(href, page);
     if (url.origin !== origin && element.tagName === 'a') continue;
@@ -194,11 +200,27 @@ for (const product of [...products, ...examples]) {
   }
 }
 
-test('a broken local link, unknown fragment or mismatched canonical identifies its source', t => {
+test('IDs must be unique within each document even without incoming links', () => {
+  const page = extra =>
+    load(`<html lang="en"><title>Review</title><meta name="description" content="Details">
+    <main><h1 id="session.details">Review</h1>${extra}</main></html>`);
+  checkDocument(page(''), 'index.html');
+  checkDocument(page(''), 'other.html');
+  assert.throws(
+    () => checkDocument(page('<p id="session.details">Brand</p>'), 'other.html'),
+    /other\.html duplicate id="session\.details"/,
+  );
+});
+
+test('valid fragments resolve and a broken local link or mismatched canonical identifies its source', t => {
   const root = mkdtempSync(join(tmpdir(), 'links-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(join(root, 'index.html'), '<h1 id="details:now">Details</h1>');
+  const home = `<h1 id="details:now">Details</h1><a name="legacy"></a>
+    <a href="#details:now">Details</a><a href="#legacy">Legacy</a>
+    <a href="#">Start</a><a href="#top">Top</a>`;
+  writeFileSync(join(root, 'index.html'), home);
   const files = new Set(globSync('**/*', { cwd: root }));
+  checkLinks(load(home), new URL('/', origin), root, files);
   const page = new URL('/example/', origin);
   checkLinks(load('<a href="../#details%3Anow">Details</a>'), page, root, files);
   const broken = load('<a href="./missing.txt">Download</a>');
