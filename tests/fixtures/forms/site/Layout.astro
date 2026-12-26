@@ -1,0 +1,29 @@
+---
+import Document from '../platform/assembly/Document.astro';
+import { isIndexable } from './indexing';
+import './theme.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<Document
+  language="en"
+  title={`${title} · Folio Bindery`}
+  description={description}
+  indexable={isIndexable(Astro.url.pathname)}
+  skipLabel="Skip to content"
+>
+  <link slot="head" rel="icon" href="/folio.svg" type="image/svg+xml" />
+  <header slot="header" class="border-b pb-5">
+    <a class="inline-flex items-center gap-3 text-xl font-bold" href="/">
+      <img src="/folio.svg" alt="" width="40" height="40" />
+      Folio Bindery
+    </a>
+  </header>
+  <slot />
+</Document>
