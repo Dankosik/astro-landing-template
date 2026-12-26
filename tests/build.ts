@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import { examples, modes, products } from './products.ts';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
@@ -13,7 +13,7 @@ for (const name of selected) {
 }
 for (const product of builds) {
   const { name, source, root } = product;
-  const example = 'scripts' in product ? product : undefined;
+  const example = 'port' in product ? product : undefined;
   if (selected.length && !selected.includes(name)) continue;
   const fixture = name !== 'site';
   if (fixture) {
@@ -30,6 +30,11 @@ for (const product of builds) {
     cpSync(`${source}/pages`, `${root}/src/pages`, { recursive: true });
     cpSync('src/pages/robots.txt.ts', `${root}/src/pages/robots.txt.ts`);
     cpSync(`${source}/site`, `${root}/src/site`, { recursive: true });
+    for (const path of ['content.config.ts', 'content']) {
+      if (existsSync(`${source}/${path}`)) {
+        cpSync(`${source}/${path}`, `${root}/src/${path}`, { recursive: true });
+      }
+    }
     if (example?.attribution || example?.collector) {
       cpSync('tests/fixtures/options', `${root}/src/site`, { recursive: true });
     }
