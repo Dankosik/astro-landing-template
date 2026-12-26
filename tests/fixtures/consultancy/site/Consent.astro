@@ -1,0 +1,94 @@
+---
+interface Props {
+  locale: 'en' | 'de';
+}
+
+const copy = {
+  en: {
+    title: 'Privacy choices',
+    detail: 'These preferences apply immediately in this tab. You can change them at any time.',
+    analytics: 'Analytics — count enquiry clicks and confirmed requests',
+    marketing: 'Marketing — send campaign details with my request',
+    accept: 'Accept all',
+    refuse: 'Refuse all',
+    unavailable: 'Your browser could not save your choices. Both options are off.',
+  },
+  de: {
+    title: 'Datenschutzeinstellungen',
+    detail: 'Ihre Auswahl gilt sofort in diesem Tab. Sie können sie jederzeit ändern.',
+    analytics: 'Analyse — Klicks auf den Kontaktlink und bestätigte Anfragen zählen',
+    marketing: 'Marketing — Kampagnendaten mit meiner Anfrage senden',
+    accept: 'Alle akzeptieren',
+    refuse: 'Alle ablehnen',
+    unavailable: 'Ihr Browser konnte Ihre Auswahl nicht speichern. Beide Optionen sind deaktiviert.',
+  },
+}[Astro.props.locale];
+---
+
+<fieldset id="consent" hidden>
+  <legend>{copy.title}</legend>
+  <p>{copy.detail}</p>
+  <label>
+    <input id="analytics" type="checkbox" autocomplete="off" /> {copy.analytics}
+  </label>
+  <label>
+    <input id="marketing" type="checkbox" autocomplete="off" /> {copy.marketing}
+  </label>
+  <button type="button" id="accept-all">
+    {copy.accept}
+  </button>
+  <button type="button" id="refuse-all">
+    {copy.refuse}
+  </button>
+  <p aria-live="polite" data-unavailable={copy.unavailable}></p>
+</fieldset>
+
+<style>
+  fieldset {
+    margin-block: 2rem;
+    min-width: 0;
+  }
+  legend {
+    font-weight: bold;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+  }
+  input {
+    flex-shrink: 0;
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  button {
+    border: 1px solid;
+    padding: 0.5rem 1rem;
+    margin: 0.5rem 0.5rem 0 0;
+    min-height: 2.75rem;
+  }
+</style>
+
+<script>
+  import { observeConsent, startConsent } from '../platform/consent/decisions';
+
+  const controls = document.querySelector<HTMLFieldSetElement>('#consent');
+  if (controls) {
+    const analytics = controls.querySelector<HTMLInputElement>('#analytics')!;
+    const marketing = controls.querySelector<HTMLInputElement>('#marketing')!;
+    const status = controls.querySelector<HTMLElement>('[aria-live]')!;
+    observeConsent((choice) => {
+      analytics.checked = choice.analytics;
+      marketing.checked = choice.marketing;
+    });
+    const choose = startConsent();
+    function save(a: boolean, m: boolean) {
+      status.textContent = choose({ analytics: a, marketing: m }) ? '' : status.dataset.unavailable!;
+    }
+    controls.addEventListener('change', () => save(analytics.checked, marketing.checked));
+    controls.querySelector('#accept-all')!.addEventListener('click', () => save(true, true));
+    controls.querySelector('#refuse-all')!.addEventListener('click', () => save(false, false));
+    controls.hidden = false;
+  }
+</script>
