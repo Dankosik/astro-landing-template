@@ -1,0 +1,54 @@
+---
+import Articles from '../site/Articles.astro';
+import { journal } from '../site/journal';
+import Layout from '../site/Layout.astro';
+
+const { articles, authors, topics } = await journal();
+---
+
+<Layout
+  title="Notes from the press"
+  description="Printmakers share practical notes on paper, ink and binding from a small print shop."
+>
+  <div class="grid items-center gap-8 pb-12 sm:grid-cols-[3fr_2fr]">
+    <h1>
+      Notes from <em>the press</em>
+    </h1>
+    <svg aria-hidden="true" viewBox="0 0 360 200" class="w-full">
+      <path d="M0 0h360v200H0z" fill="#efe9d4" />
+      <circle cx="221" cy="100" r="84" fill="#ed4933" />
+      <g class="mix-blend-multiply" transform="rotate(-15 150 100)" fill="#2044ad">
+        {Array.from({ length: 10 }, (_, n) => (
+          <rect x="55" y={30 + n * 15} width="175" height="9" />
+        ))}
+      </g>
+    </svg>
+  </div>
+  <h2 class="label mb-4">Latest articles</h2>
+  <Articles articles={articles.slice(0, 2)} />
+  <a class="label" href="/archive/">
+    Browse the archive →
+  </a>
+  <div class="mt-12 grid gap-8 border-t pt-6 sm:grid-cols-2">
+    <nav aria-label="Topics">
+      <h2 class="label mb-3">Topics</h2>
+      <ul class="flex flex-wrap gap-4">
+        {topics.map(({ id, data }) => (
+          <li>
+            <a href={`/topics/${id}/`}>{data.name}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <nav aria-label="Authors">
+      <h2 class="label mb-3">Authors</h2>
+      <ul class="flex flex-wrap gap-4">
+        {authors.map(({ id, data }) => (
+          <li>
+            <a href={`/authors/${id}/`}>{data.name}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</Layout>

@@ -1,0 +1,9 @@
+---
+interface Props {
+  instant: string;
+}
+const { instant } = Astro.props;
+const day = new Date(instant).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+---
+
+<time datetime={instant}>{day}</time>

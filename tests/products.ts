@@ -14,7 +14,7 @@ export const contact = testForm(4412);
 export const fixtureForm = testForm(4410);
 
 interface Product {
-  name: 'site' | 'text' | 'media' | 'forms';
+  name: 'site' | 'text' | 'media' | 'forms' | 'editorial';
   source: string;
   root: string;
   form?: ReturnType<typeof testForm>;
@@ -26,6 +26,7 @@ export const products: Product[] = [
   { name: 'text', source: 'tests/fixtures/text', root: '.checks/text' },
   { name: 'media', source: 'tests/fixtures/media', root: '.checks/media' },
   { name: 'forms', source: 'tests/fixtures/forms', root: '.checks/forms', form: fixtureForm },
+  { name: 'editorial', source: 'tests/fixtures/editorial', root: '.checks/editorial' },
 ];
 
 export function formEnv(form: Product['form'], mode: Mode) {

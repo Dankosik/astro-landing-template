@@ -1,0 +1,113 @@
+@import "tailwindcss" source(none);
+@import "../platform/assembly/base.css";
+
+@source "../pages";
+@source "./*.astro";
+
+@layer base {
+  body {
+    width: 88%;
+    max-width: 56rem;
+    margin-inline: auto;
+    background: #fffaf0;
+    color: #231c42;
+    font:
+      1.1875rem / 1.55 Georgia,
+      serif;
+    overflow-wrap: anywhere;
+  }
+
+  main {
+    margin-top: clamp(2rem, 1rem + 4vw, 4rem);
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.05;
+    text-wrap: balance;
+    letter-spacing: -0.035em;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 1.1rem + 6vw, 5rem);
+  }
+
+  h2 {
+    font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem);
+  }
+
+  em {
+    color: #ab301c;
+  }
+
+  a {
+    color: #193ca4;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    text-decoration-thickness: 0.055em;
+  }
+
+  a:hover {
+    color: #ab301c;
+  }
+}
+
+.label {
+  font:
+    bold 0.875rem / 1.6 ui-monospace,
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prose {
+  min-width: 0;
+  max-width: 62ch;
+
+  > * + * {
+    margin-top: 1.2em;
+  }
+
+  :is(h2, h3) {
+    scroll-margin-top: 1rem;
+  }
+
+  blockquote {
+    padding-left: 1em;
+    border-left: 0.2em solid #ab301c;
+    font-style: italic;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.4em;
+    list-style: revert;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    background: #efe9d4;
+    padding: 0.8em;
+    font-size: 0.9em;
+  }
+
+  table {
+    width: 100%;
+    font-size: 1rem;
+  }
+
+  td,
+  th {
+    padding: 0.4em 0.15em;
+    border-bottom: 1px solid;
+    text-align: left;
+  }
+
+  [data-align="center"] {
+    text-align: center;
+  }
+  [data-align="right"] {
+    text-align: right;
+  }
+}
