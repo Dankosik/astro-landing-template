@@ -8,6 +8,8 @@ Start with a visitor, an offer and one action. The site owns every visual decisi
 
 ## Run a copy
 
+Choose **Use this template** on GitHub to create your own repository. Clone it and open the project directory.
+
 Use Node from `.tool-versions` and the pnpm release in the package manifest. With mise, run `mise install` for Node and the Caddy reference server. Commands assume a POSIX shell.
 
 ```sh
@@ -34,3 +36,9 @@ Put Caddy on your PATH before running `pnpm check`. It checks source, builds pre
 ## Scope today
 
 The working path is a static site with a direct call to action. Managed forms, analytics, consent storage, translated routes and a server runtime are future work. See the [roadmap](docs/roadmap.md) before assuming any of them exists.
+
+## License
+
+The code and documentation are available under the [MIT License](LICENSE).
+
+The sample High Pass [poster](public/high-pass.svg) and [sharing image](src/site/high-pass.png) are for personal use. Replace both before launching a commercial site. DM Sans is distributed under the [SIL Open Font License](public/dm-sans-license.txt). The [media fixture credits](tests/fixtures/media/public/credits.txt) cover the Earthrise photograph.
