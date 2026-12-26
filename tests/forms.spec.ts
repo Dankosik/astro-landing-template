@@ -143,6 +143,28 @@ for (const scripts of ['off', 'blocked', 'on']) {
       expect(live.observed).toBe(0);
     });
 
+    test('a disabled fieldset omits its values from the POST', async ({ page, live }) => {
+      const button = await fill(page);
+      await page.locator('#message').evaluate(input => {
+        const group = document.createElement('fieldset');
+        group.disabled = true;
+        input.replaceWith(group);
+        group.append(input);
+      });
+      const reply = page.waitForResponse(live.action);
+      await button.press('Enter');
+      // The fixture receiver requires both fields and records the body even on refusal.
+      expect((await reply).status()).toBe(400);
+      expect(live.requests).toMatchObject([{ enhanced, body: new URLSearchParams({ email }).toString() }]);
+      if (enhanced) {
+        await expect(page.getByRole('status')).toContainText('can’t confirm');
+        await page.locator('fieldset').evaluate(group => group.removeAttribute('disabled'));
+        await button.click();
+        await expect(page.getByRole('status')).toContainText('accepted');
+        expect(new URLSearchParams(live.requests[1]?.body).get('message')).toBe(message);
+      }
+    });
+
     for (const [label, origin] of [
       ['alternate host', production.replace('127.0.0.1', 'localhost')],
       ['missing host', unconfigured.origin],
@@ -275,6 +297,45 @@ for (const mode of [
     else checkPost(live, production, true, Number(mode === 'delayed' || mode === 'no-cors'));
   });
 }
+
+for (const mode of ['accepted', 'malformed', 'rejected'] as const) {
+  test(`Enter from a field reveals ${mode} feedback and preserves product locks`, async ({ page, live }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    live.mode = mode;
+    await fill(page);
+    const locked = page.locator('#message');
+    await locked.evaluate(input => input.setAttribute('readonly', ''));
+    const field = page.locator('#email');
+    await field.press('Enter');
+    const status = page.getByRole('status');
+    await expect(status).toHaveAttribute('data-state', mode === 'malformed' ? 'uncertain' : mode);
+    await expect(field).toBeEditable();
+    await expect(locked).toHaveJSProperty('readOnly', true);
+    if (mode === 'rejected') {
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport();
+    } else {
+      await expect(status).toBeInViewport({ ratio: 1 });
+    }
+    checkPost(live, production, true, Number(mode === 'accepted'));
+  });
+}
+
+test('a late reply leaves a visitor who moved outside the form in place', async ({ page, live }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  live.mode = 'delayed';
+  await fill(page);
+  await page.locator('#email').press('Enter');
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Sending');
+  const main = page.getByRole('main');
+  await main.focus();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  live.release();
+  await expect(status).toContainText('accepted');
+  await expect(main).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
 
 test('pending clicks and Enter share one request without dropping focus', async ({ page, live }) => {
   live.mode = 'delayed';

@@ -9,8 +9,8 @@ import type { Server } from './servers';
 export async function visit(page: Page, server: Server, path: string, status = 200) {
   const problems: string[] = [];
   const { origin, mode } = server;
-  const url = new URL(path, origin).href;
-  const { action, entries, sources, lazy } = expectations(server, mode, path);
+  const { href: url, pathname } = new URL(path, origin);
+  const { action, entries, sources, lazy } = expectations(server, mode, pathname);
   const scripts: Response[] = [];
   await page.route(
     target => target.origin !== origin,

@@ -42,7 +42,9 @@ Local checks use no live systems. Before launch, obtain authorization to verify 
 
 ## Progressive enhancement
 
-Keep the native POST usable on the prerendered page. Announce status changes and move focus to the first field requiring correction. Test with scripts disabled and blocked. An interactive challenge changes the no-script contract. Offer a usable alternative or explicitly constrain the supported flow. Never embed a shared per-visitor key in cached HTML.
+Keep the native POST usable on the prerendered page. Both paths omit disabled text controls, including those in a disabled fieldset. Read-only text controls still submit their values and stay read-only after the reply. Make sure the receiver accepts the fields that remain when a visitor turns off an optional section.
+
+Announce status changes and move focus to the first field requiring correction. Check the result after pressing Enter in a text field on a small screen. Test with scripts disabled and blocked. An interactive challenge changes the no-script contract. Offer a usable alternative or explicitly constrain the supported flow. Never embed a shared per-visitor key in cached HTML.
 
 A pending state can prevent double clicks. If retries must be safe, agree with the receiver on who creates the stable identifier, which payload it binds, how long the receiver remembers it and what concurrent attempts return. Never switch recipients automatically after an ambiguous result.
 

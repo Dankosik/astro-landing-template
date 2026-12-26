@@ -12,10 +12,22 @@ interface Props {
   skipLabel: string;
 }
 
+function openGraphLocale(tag: string) {
+  const { language, region } = new Intl.Locale(tag);
+  return region && `${language}_${region}`;
+}
+
 const { language, title, description, indexable, shareImage, jsonLd, skipLabel } = Astro.props;
 const canonical = Astro.site && indexable ? new URL(Astro.url.pathname, Astro.site) : undefined;
-const locale = new Intl.Locale(language);
-const alternates = Object.entries(Astro.props.alternates ?? {});
+const locale = openGraphLocale(language);
+const alternates = canonical ? Object.entries(Astro.props.alternates ?? {}) : [];
+const otherLocales = new Set<string>();
+for (const [tag] of alternates) {
+  if (tag === 'x-default') continue;
+  const other = openGraphLocale(tag);
+  if (other && other !== locale) otherLocales.add(other);
+}
+
 // A literal "<" can end a script element even inside a JSON string.
 const data = canonical && jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c');
 ---
@@ -37,16 +49,10 @@ const data = canonical && jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u0
         <meta property="og:type" content="website" />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
-        {locale.region && <meta property="og:locale" content={locale.language + '_' + locale.region} />}
-        {alternates.map(([tag]) => {
-          if (tag === language || tag === 'x-default') return null;
-          const other = new Intl.Locale(tag);
-          return (
-            other.region && (
-              <meta property="og:locale:alternate" content={other.language + '_' + other.region} />
-            )
-          );
-        })}
+        {locale && <meta property="og:locale" content={locale} />}
+        {[...otherLocales].map((other) => (
+          <meta property="og:locale:alternate" content={other} />
+        ))}
         {shareImage && (
           <>
             <meta property="og:image" content={new URL(shareImage.asset.src, canonical)} />

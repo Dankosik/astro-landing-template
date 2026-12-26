@@ -12,7 +12,8 @@ export const extraFields =
         origin,
         recipient,
         mode,
-        lifetimeMs: 30 * 60_000,
+        // The long-lived example stays in memory and ends on navigation.
+        lifetimeMs: mode === 'page' ? 30 * 86_400_000 : 30 * 60_000,
         fields: { utm_source: ['newsletter'], utm_medium: ['email'], utm_campaign: ['spring', 'summer'] },
       })
     : undefined;
