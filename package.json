@@ -9,9 +9,12 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "check": "astro check && pnpm run build:fixtures && node --test tests/contracts.test.mjs",
-    "build:fixtures": "SITE_ENV=preview astro build --outDir .checks/preview && SITE_ENV=production SITE_ORIGIN=https://landing.example astro build --outDir .checks/production",
-    "test:browser": "playwright test"
+    "format": "biome check --write --linter-enabled=false && prettier --write \"**/*.astro\"",
+    "check:source": "biome check --error-on-warnings --diagnostic-level=warn && prettier --check \"**/*.astro\" && knip",
+    "check": "pnpm check:source && astro check && pnpm run build:fixtures && node --test tests/*.test.mjs",
+    "build:fixtures": "node tests/build.mjs",
+    "test:browser": "playwright test",
+    "test:container": "DELIVERY_CONTAINER=1 node --test tests/delivery.test.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",
@@ -22,10 +25,16 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@astrojs/compiler-rs": "0.6.0",
     "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "cheerio": "1.2.0",
+    "knip": "6.58.0",
+    "prettier": "3.10.3",
+    "prettier-plugin-astro": "1.1.2",
+    "sharp": "0.35.6",
     "typescript": "6.0.3"
   }
 }

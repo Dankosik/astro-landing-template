@@ -4,6 +4,9 @@ default:
 dev:
     pnpm dev
 
+format:
+    pnpm format
+
 check:
     pnpm check
 
