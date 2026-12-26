@@ -1,5 +1,5 @@
 import { currentConsent, observeConsent } from '../consent/decisions.ts';
-import { readFromTab, saveInTab } from '../consent/session.ts';
+import { readFromTab, removeFromTab, saveInTab } from '../consent/session.ts';
 
 type Policy = Record<string, readonly string[]>;
 type Fields = Record<string, string>;
@@ -7,7 +7,7 @@ interface Options {
   origin: string | undefined;
   recipient: string;
   mode: 'page' | 'tab';
-  lifetime: number;
+  lifetimeMs: number;
   fields: Policy;
 }
 
@@ -35,7 +35,7 @@ function approvedFields(value: unknown, policy: Policy): value is Fields {
   );
 }
 
-export function attribution({ origin, recipient, mode, lifetime, fields }: Options) {
+export function attribution({ origin, recipient, mode, lifetimeMs, fields }: Options) {
   if (origin !== location.origin) return () => ({});
 
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -47,7 +47,7 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
   function clear() {
     window.clearTimeout(timer);
     local = undefined;
-    if (mode === 'tab') saveInTab('campaign');
+    if (mode === 'tab') removeFromTab('campaign');
   }
 
   function read(): Fields | undefined {
@@ -62,7 +62,7 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
       approvedFields(touch.fields, fields)
     ) {
       const remaining = touch.expires - Date.now();
-      if (remaining > 0 && remaining <= lifetime) {
+      if (remaining > 0 && remaining <= lifetimeMs) {
         window.clearTimeout(timer);
         timer = window.setTimeout(clear, remaining);
         return { ...touch.fields };
@@ -87,7 +87,7 @@ export function attribution({ origin, recipient, mode, lifetime, fields }: Optio
     if (read() || !capture) return;
     const approved = campaignFields(location.search, fields);
     if (!approved) return;
-    const touch = { fields: approved, expires: Date.now() + lifetime };
+    const touch = { fields: approved, expires: Date.now() + lifetimeMs };
     if (mode === 'page') local = touch;
     else saveInTab('campaign', touch);
     read();

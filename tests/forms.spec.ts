@@ -171,6 +171,47 @@ for (const scripts of ['off', 'blocked', 'on']) {
   });
 }
 
+test('a stale field name reports the mismatch and preserves the native POST', async ({ page, live }) => {
+  // Change only the submitted name before the deferred enhancement runs.
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive')
+        document.querySelector('#message')?.setAttribute('name', 'project');
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const button = await fill(page);
+  expect(errors).toEqual(['Expected field name "message", found "project"']);
+  const response = page.waitForResponse(fixtureForm.production);
+  await button.press('Enter');
+  expect((await response).status()).toBe(400);
+  expect(live.requests).toHaveLength(1);
+  expect(live.requests[0]?.enhanced).toBe(false);
+  expect([...new URLSearchParams(live.requests[0]?.body)]).toEqual([
+    ['email', email],
+    ['project', message],
+  ]);
+});
+
+for (const [id, diagnostic] of [
+  ['', 'Missing id for field "message"'],
+  ['brief', 'Missing error element #brief-error for field "message"'],
+] as const) {
+  test(`markup diagnostic: ${diagnostic}`, async ({ page }) => {
+    await page.addInitScript(value => {
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState === 'interactive')
+          document.querySelector('#message')?.setAttribute('id', value);
+      });
+    }, id);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(production + fixtureForm.path);
+    expect(errors).toEqual([diagnostic]);
+  });
+}
+
 test.describe('native constraints', () => {
   test.use({ javaScriptEnabled: false });
   test('invalid input stays local after keyboard navigation from the plain page', async ({ page, live }) => {

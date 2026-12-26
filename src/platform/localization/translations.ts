@@ -17,9 +17,17 @@ export function translations<L extends string, Message extends string, Page exte
   const keys = Object.keys(locales) as L[];
   for (const key of keys) {
     const { language, name } = locales[key];
-    if (!name.trim() || new Intl.Locale(language).toString() !== language || languages.has(language)) {
-      throw new Error(`Invalid or duplicate locale metadata for ${key}: ${language}`);
+    if (!name.trim()) throw new Error(`Missing locale name for ${key}`);
+    let canonical: string;
+    try {
+      canonical = new Intl.Locale(language).toString();
+    } catch (cause) {
+      throw new Error(`Invalid language tag for ${key}: ${language}`, { cause });
     }
+    if (canonical !== language) {
+      throw new Error(`Non-canonical language tag for ${key}: use ${canonical} instead of ${language}`);
+    }
+    if (languages.has(language)) throw new Error(`Duplicate language tag for ${key}: ${language}`);
     languages.add(language);
     for (const field of required) {
       if (!messages[key]?.[field]?.trim()) throw new Error(`Missing message for ${key}: ${field}`);

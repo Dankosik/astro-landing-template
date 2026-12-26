@@ -31,8 +31,12 @@ export function enhanceForm(
     if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) {
       throw new Error(`Missing text field: ${name}`);
     }
-    const error = document.getElementById(`${input.id}-error`);
-    if (!error) throw new Error(`Missing error message for ${name}`);
+    // namedItem also matches an id, but native submission uses only the name.
+    if (input.name !== name) throw new Error(`Expected field name "${name}", found "${input.name}"`);
+    if (!input.id) throw new Error(`Missing id for field "${name}"`);
+    const errorId = `${input.id}-error`;
+    const error = document.getElementById(errorId);
+    if (!error) throw new Error(`Missing error element #${errorId} for field "${name}"`);
     const clearError = () => {
       input.removeAttribute('aria-invalid');
       error.textContent = '';
@@ -55,7 +59,17 @@ export function enhanceForm(
   };
 
   const showRejection = (result: Extract<Outcome, { status: 'rejected' }>) => {
-    status.textContent = result.fields.length || result.generic ? messages.rejected : messages.rateLimited;
+    switch (result.reason) {
+      case 'rate-limited':
+        status.textContent = messages.rateLimited;
+        return;
+      case 'generic':
+        status.textContent = messages.rejected;
+        return;
+      case 'fields':
+        status.textContent = messages.rejected;
+        break;
+    }
     const invalid = fields.filter(({ name }) => result.fields.includes(name));
     for (const { input, error, message } of invalid) {
       input.setAttribute('aria-invalid', 'true');

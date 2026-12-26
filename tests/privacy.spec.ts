@@ -166,6 +166,37 @@ test('a fresh grant after withdrawal does not recover the old campaign on Back',
   expect(await campaign(page)).toBeNull();
 });
 
+test('withdrawal clears the campaign even when the attribution module fails to load', async ({
+  page,
+  live,
+}) => {
+  await page.goto(`/${query}`);
+  await page.locator('#marketing').check();
+  expect(await campaign(page)).toHaveProperty('fields', spring);
+
+  let blocked = false;
+  await page.route(
+    /\/permissions\..*\.js$/,
+    route => {
+      blocked = true;
+      return route.abort();
+    },
+    { times: 1 },
+  );
+  await page.goto('/notes/');
+  expect(blocked).toBe(true);
+  await expect(page.locator('#marketing')).toBeChecked();
+  await page.locator('#refuse-all').press('Enter');
+  await expect(page.locator('#marketing')).not.toBeChecked();
+  expect(await campaign(page)).toBeNull();
+
+  await page.locator('#marketing').check();
+  await page.goto('/contact/');
+  await expect(page.locator('#marketing')).toBeChecked();
+  await submit(page);
+  checkBody(live);
+});
+
 test('analytics alone does not save a denied visit for a subsequent marketing grant', async ({
   page,
   live,

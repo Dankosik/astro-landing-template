@@ -12,7 +12,7 @@ export const extraFields =
         origin,
         recipient,
         mode,
-        lifetime: 30 * 60_000,
+        lifetimeMs: 30 * 60_000,
         fields: { utm_source: ['newsletter'], utm_medium: ['email'], utm_campaign: ['spring', 'summer'] },
       })
     : undefined;

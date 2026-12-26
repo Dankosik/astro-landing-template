@@ -29,6 +29,8 @@ test('the adapter sends only named Plausible fields to the event route', async t
   await postEvent(site, 'CTA Click', signal);
   await postEvent(site, 'Lead Accepted', signal);
   await postEvent(site, 'unapproved', signal);
+  await postEvent(site, 'toString', signal);
+  await postEvent(site, ['CTA Click'], signal);
   assert.equal(requests.length, 2);
   for (const { method, url, headers } of requests) {
     assert.equal(method, 'POST');

@@ -71,6 +71,22 @@ test('preview and errors publish no variants, and a single language needs no alt
   assert.deepEqual(globSync('sitemap*.xml', { cwd: `${root}/preview` }), []);
 });
 
+test('locale diagnostics identify the entry and the correction', () => {
+  const check = (language, name = 'Deutsch') =>
+    translations({
+      locales: { en: { language: 'en', name: 'English' }, de: { language, name } },
+      required: [],
+      messages: {},
+      paths: {},
+      fallback: 'en',
+      isIndexable: () => true,
+    });
+  assert.throws(() => check('de', ' '), /Missing locale name for de/);
+  assert.throws(() => check('de_DE'), /Invalid language tag for de: de_DE/);
+  assert.throws(() => check('de-de'), /Non-canonical language tag for de: use de-DE instead of de-de/);
+  assert.throws(() => check('en'), /Duplicate language tag for de: en/);
+});
+
 test('required counterparts fail explicitly, excluded translations stay out of public metadata', () => {
   const config = {
     locales: { en: { language: 'en', name: 'English' }, de: { language: 'de', name: 'Deutsch' } },
