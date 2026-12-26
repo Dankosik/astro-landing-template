@@ -30,10 +30,13 @@ for (const product of builds) {
     cpSync(`${source}/pages`, `${root}/src/pages`, { recursive: true });
     cpSync('src/pages/robots.txt.ts', `${root}/src/pages/robots.txt.ts`);
     cpSync(`${source}/site`, `${root}/src/site`, { recursive: true });
-    for (const path of ['content.config.ts', 'content']) {
-      if (existsSync(`${source}/${path}`)) {
-        cpSync(`${source}/${path}`, `${root}/src/${path}`, { recursive: true });
-      }
+    const lint = ['src/site'];
+    if (existsSync(`${source}/content.config.ts`)) {
+      cpSync(`${source}/content.config.ts`, `${root}/src/content.config.ts`);
+      lint.push('src/content.config.ts');
+    }
+    if (existsSync(`${source}/content`)) {
+      cpSync(`${source}/content`, `${root}/src/content`, { recursive: true });
     }
     if (example?.attribution || example?.collector) {
       cpSync('tests/fixtures/options', `${root}/src/site`, { recursive: true });
@@ -41,8 +44,8 @@ for (const product of builds) {
     if (example?.receiver) cpSync('tests/fixtures/integrated', `${root}/src/site`, { recursive: true });
     cpSync(`${source}/public`, `${root}/public`, { recursive: true });
     execFileSync('astro', ['check'], { cwd: root, stdio: 'inherit' });
-    // Fixture imports resolve only after the product is assembled beside its platform.
-    execFileSync('oxlint', ['--no-ignore=vcs', 'src/site'], { cwd: root, stdio: 'inherit' });
+    // Fixture imports need the copied platform and Astro's generated collection types.
+    execFileSync('oxlint', ['--no-ignore=vcs', ...lint], { cwd: root, stdio: 'inherit' });
   }
 
   for (const mode of modes) {
