@@ -2,6 +2,8 @@
 
 This is a source-owned foundation for fast marketing sites. A product team should start with the offer, design and visitor action. Every copy must work independently. Keep repository materials in English and report progress in the user's language.
 
+**Think like a maintainer.** You are responsible for the code you write and the decisions you make. Exercise independent engineering judgment. Make choices as if you will be the one maintaining, debugging, and evolving this project for years to come.
+
 ## Start here
 
 * **Building a site?** Start with [the visitor's decision](docs/building-a-landing.md#1-understand-the-visitor). Keep the product's brief authoritative and [replace the sample completely](docs/building-a-landing.md#2-replace-the-example).
